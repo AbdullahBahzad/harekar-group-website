@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import type { LeafletArea, LeafletPin } from "@/components/IraqLeafletMap";
 import { governorateShapes } from "@/data/iraq-governorates";
-import { eventPin } from "@/lib/report-geo";
+import { eventPins, placesOf } from "@/lib/report-geo";
 import { REPORT_CATEGORIES, type ReportNewsItem } from "@/lib/report-shape";
 import { CATEGORY_COLOR, categoryColor } from "@/lib/pdf/report-labels";
 import { orderReportEvents } from "@/lib/report-order";
@@ -31,21 +31,17 @@ export default function ReportEventMap({
   const t = useTranslations("reportVocab");
 
   // Numbered as the report prints them — see `orderReportEvents`.
-  const pins: LeafletPin[] = orderReportEvents(items).numbered.flatMap(({ item, number }) => {
-    const pin = eventPin(item);
-    if (!pin) return [];
-    return [
-      {
-        id: `event-${number}`,
+  const pins: LeafletPin[] = orderReportEvents(items).numbered.flatMap(({ item, number }) =>
+    eventPins(item).map((pin, p) => ({
+        id: `event-${number}-${p}`,
         lat: pin.lat,
         lng: pin.lng,
         tone: categoryColor(item.category),
         label: `${number}. ${item.title}`,
         dim: pin.approximate,
         ring: item.category === "SECURITY",
-      },
-    ];
-  });
+      })),
+  );
 
   /*
    * The governorates the events fall in, lightly shaded. Besides showing where
@@ -53,7 +49,9 @@ export default function ReportEventMap({
    * opens zoomed to the events rather than on the whole country. Memoised: the
    * map re-frames whenever this array changes identity.
    */
-  const governorateKey = [...new Set(items.map((item) => item.governorate).filter(Boolean))]
+  const governorateKey = [
+    ...new Set(items.flatMap(placesOf).map((place) => place.governorate).filter(Boolean)),
+  ]
     .sort()
     .join(",");
   const areas = useMemo<LeafletArea[]>(

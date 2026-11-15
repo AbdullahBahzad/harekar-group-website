@@ -1,6 +1,6 @@
 import { IRAQ_BOUNDS } from "@/data/iraq";
-import { governorateShapes } from "@/data/iraq-governorates";
-import type { GovernorateKey, ReportNewsItem } from "@/lib/report-shape";
+import type { EventPlace, ReportNewsItem } from "@/lib/report-shape";
+import { capitalOf } from "@/lib/places";
 
 /**
  * Where a report event goes on an event map.
@@ -20,53 +20,55 @@ export function inIraq(lat: number, lng: number): boolean {
   );
 }
 
-/** Mean of a ring's vertices: good enough to place a pin inside a governorate. */
-function ringCentre(ring: [number, number][]): [number, number] {
-  let lng = 0;
-  let lat = 0;
-  for (const [x, y] of ring) {
-    lng += x;
-    lat += y;
-  }
-  return [lng / ring.length, lat / ring.length];
-}
-
-/**
- * A representative point per governorate, from its largest outline.
- *
- * Halabja has no outline of its own (the boundary data predates it — see
- * `iraq-governorates.ts`), so it gets its town centre.
- */
-const GOVERNORATE_CENTRES: Partial<Record<GovernorateKey, [number, number]>> = {
-  ...Object.fromEntries(
-    governorateShapes.map((shape) => {
-      const largest = shape.rings.reduce((a, b) => (b.length > a.length ? b : a));
-      return [shape.key, ringCentre(largest)];
-    }),
-  ),
-  HALABJA: [45.986, 35.178],
-};
-
 export type EventPin = {
   lat: number;
   lng: number;
-  /** True when placed at the governorate's centre rather than an exact pin. */
+  /** Always false now: a governorate-only place is pinned at its capital, by
+   * the client's convention, and a story with no place gets no pin at all.
+   * Kept so map legends can still tell the two apart if that ever changes. */
   approximate: boolean;
+  /** The place's label: its town, else its governorate's capital. */
+  label: string | null;
 };
 
-/**
- * Where to draw an event: its exact pin when it has one, otherwise the centre
- * of its governorate, otherwise nowhere (it is listed but not mapped).
- */
-export function eventPin(item: ReportNewsItem): EventPin | null {
-  if (
-    typeof item.latitude === "number" &&
-    typeof item.longitude === "number" &&
-    inIraq(item.latitude, item.longitude)
-  ) {
-    return { lat: item.latitude, lng: item.longitude, approximate: false };
+/** The places of an item: its `places` list, or the single-place fields. */
+export function placesOf(item: ReportNewsItem): EventPlace[] {
+  if (item.places && item.places.length > 0) return item.places;
+  if (item.governorate || (item.latitude != null && item.longitude != null)) {
+    return [
+      {
+        governorate: item.governorate ?? null,
+        area: item.area ?? null,
+        latitude: item.latitude ?? null,
+        longitude: item.longitude ?? null,
+      },
+    ];
   }
-  const centre = item.governorate ? GOVERNORATE_CENTRES[item.governorate] : undefined;
-  if (centre) return { lng: centre[0], lat: centre[1], approximate: true };
+  return [];
+}
+
+/** Where one place goes on a map: its own pin, else its governorate capital. */
+export function placePin(place: EventPlace): EventPin | null {
+  if (
+    typeof place.latitude === "number" &&
+    typeof place.longitude === "number" &&
+    inIraq(place.latitude, place.longitude)
+  ) {
+    return { lat: place.latitude, lng: place.longitude, approximate: false, label: place.area };
+  }
+  if (place.governorate) {
+    const capital = capitalOf(place.governorate);
+    return { lat: capital.lat, lng: capital.lng, approximate: false, label: place.area ?? capital.name };
+  }
   return null;
+}
+
+/**
+ * Every pin for an event — one per place it names. Empty when the story names
+ * no place: it is listed as "No location", never given a guessed pin.
+ */
+export function eventPins(item: ReportNewsItem): EventPin[] {
+  return placesOf(item)
+    .map(placePin)
+    .filter((pin): pin is EventPin => pin !== null);
 }

@@ -1399,7 +1399,21 @@
         "articlesSearched": "{count, plural, one {# article searched} other {# articles searched}}",
         "capReached": "search limit reached — narrow the sources for a deeper search",
         "inArticle": "(in article)"
-      }
+      },
+      "editor": {
+        "edit": "Edit details",
+        "close": "Close editor",
+        "addLocation": "Add location",
+        "addPlace": "Add place",
+        "removePlace": "Remove",
+        "place": "Place {number}",
+        "placeName": "Place name",
+        "mapHint": "Click the map to place the selected pin",
+        "addedByHand": "Added by hand",
+        "addedByHandHint": "Details marked with a dot were entered manually."
+      },
+      "editReport": "Edit",
+      "editingNotice": "Editing the saved report of {date}. Saving replaces it."
     },
     "emailing": {
       "title": "Client emailing",
@@ -1734,18 +1748,33 @@
       "LOCAL_INTERNATIONAL": "Local and International Interests"
     },
     "classifications": {
-      "ATTACK": "Attack",
-      "EXPLOSION": "Explosion / IED",
-      "KIDNAPPING": "Kidnapping",
+      "IED": "IED",
+      "AVIED": "AVIED",
+      "APIED": "APIED",
+      "UVIED": "UVIED",
+      "EFP": "EFP",
+      "SVBIED": "SVBIED",
+      "PBIED": "PBIED",
+      "BBIED": "BBIED",
+      "SVEST": "SVEST",
+      "SAF": "SAF",
+      "DBS": "DBS",
+      "HMG": "HMG",
+      "HG": "HG",
+      "RPG": "RPG",
+      "ATGW": "ATGW",
+      "IDF": "IDF",
+      "IRL": "IRL",
+      "SAFIRE": "SAFIRE",
+      "CPX": "CPX",
+      "RTA": "RTA",
+      "C_PERS": "C-PERS",
+      "EOD": "EOD",
       "ARREST": "Arrest",
-      "MILITARY_OPERATION": "Military operation",
       "PROTEST": "Protest",
-      "CRIME": "Crime",
-      "ACCIDENT": "Accident",
       "NATURAL_DISASTER": "Natural disaster",
       "POLITICAL": "Political",
-      "ECONOMIC": "Economic",
-      "OTHER": "Other"
+      "GENERAL": "General news"
     },
     "uncategorised": "General",
     "shortSummaries": "Short Summaries of Major Events in Kurdistan",
@@ -1808,20 +1837,31 @@
       "HIGH": "High",
       "CRITICAL": "Critical"
     },
-    "filters": {
-      "title": "Filter reports",
-      "search": "Search",
-      "searchPlaceholder": "Words in the summary or any event…",
+    "regions": {
+      "KURDISTAN": "Kurdistan",
+      "IRAQ": "Iraq wide"
+    },
+    "newsFilters": {
+      "scope": "Scope",
+      "category": "Category",
+      "eventType": "Event type",
+      "governorate": "Governorate",
+      "severity": "Severity",
       "from": "From",
       "to": "To",
-      "kurdistanThreat": "Kurdistan threat",
-      "iraqThreat": "Iraq threat",
-      "section": "Contains section",
-      "severity": "Contains severity",
-      "governorate": "Mentions governorate",
-      "any": "Any",
-      "count": "{count, plural, one {# report} other {# reports}}",
-      "reset": "Reset filters"
+      "all": "All",
+      "governoratesSelected": "{count} areas",
+      "tacticalAreas": "Tactical areas map",
+      "results": "{count, plural, one {# news item} other {# news items}}",
+      "reports": "{count, plural, one {# report} other {# reports}}",
+      "clear": "Clear filters",
+      "unavailable": "Unavailable right now: {names}",
+      "none": "No news matches these filters.",
+      "noReports": "No reports contain matching news.",
+      "noLocation": "No location",
+      "onMap": "on map",
+      "viewOnMap": "View on map",
+      "hideMap": "Hide map"
     }
   }
 }

@@ -464,6 +464,13 @@ model ReportEvent {
   /// Exact pin when known; otherwise maps place the event at its governorate.
   latitude    Float?
   longitude   Float?
+  /// Every place the story names — `[{ governorate, area, latitude,
+  /// longitude }]`, one map pin each. The single-place columns above mirror
+  /// the first entry, for readers that only need one.
+  places      Json?
+  /// Which details an operator entered or corrected by hand ("governorate",
+  /// "latitude", ...), so the console can mark them.
+  manualFields String[] @default([])
 
   sourceUrl String?
 

@@ -1,3 +1,4 @@
+import { placesOf } from "@/lib/report-geo";
 import type {
   EventClassification,
   EventSeverity,
@@ -63,18 +64,59 @@ export const SEVERITY_LABEL: Record<EventSeverity, string> = {
 };
 
 export const CLASSIFICATION_LABEL: Record<EventClassification, string> = {
-  ATTACK: "Attack",
-  EXPLOSION: "Explosion / IED",
-  KIDNAPPING: "Kidnapping",
+  IED: "IED",
+  AVIED: "AVIED",
+  APIED: "APIED",
+  UVIED: "UVIED",
+  EFP: "EFP",
+  SVBIED: "SVBIED",
+  PBIED: "PBIED",
+  BBIED: "BBIED",
+  SVEST: "SVEST",
+  SAF: "SAF",
+  DBS: "DBS",
+  HMG: "HMG",
+  HG: "HG",
+  RPG: "RPG",
+  ATGW: "ATGW",
+  IDF: "IDF",
+  IRL: "IRL",
+  SAFIRE: "SAFIRE",
+  CPX: "CPX",
+  RTA: "RTA",
+  C_PERS: "C-PERS",
+  EOD: "EOD",
   ARREST: "Arrest",
-  MILITARY_OPERATION: "Military operation",
   PROTEST: "Protest",
-  CRIME: "Crime",
-  ACCIDENT: "Accident",
   NATURAL_DISASTER: "Natural disaster",
   POLITICAL: "Political",
-  ECONOMIC: "Economic",
-  OTHER: "Other",
+  GENERAL: "General news",
+};
+
+/** The abbreviations spelled out, from the report's acronym list. */
+export const CLASSIFICATION_FULL: Partial<Record<EventClassification, string>> = {
+  IED: "Improvised Explosive Device",
+  AVIED: "Anti-Vehicle IED",
+  APIED: "Anti-Personnel IED",
+  UVIED: "Under Vehicle IED",
+  EFP: "Explosively-Formed Projectile",
+  SVBIED: "Suicide Vehicle Borne IED",
+  PBIED: "Person-Borne IED",
+  BBIED: "Body Borne IED",
+  SVEST: "Suicide Explosive Worn Vest",
+  SAF: "Small Arms Fire",
+  DBS: "Drive by Shooting",
+  HMG: "Heavy Machine Gun",
+  HG: "Hand Grenade",
+  RPG: "Rocket Propelled Grenade",
+  ATGW: "Anti Tank Guided Weapon",
+  IDF: "Indirect Fire",
+  IRL: "Improvised Rocket Launcher",
+  SAFIRE: "Surface to Air Fire",
+  CPX: "Complex Attack",
+  RTA: "Road Traffic Accident",
+  C_PERS: "Captured Personnel",
+  EOD: "Explosive Ordnance Disposal",
 };
 
 export const GOVERNORATE_LABEL: Record<GovernorateKey, string> = {
@@ -101,11 +143,20 @@ export const GOVERNORATE_LABEL: Record<GovernorateKey, string> = {
 
 /** "Hawija, Kirkuk" — most specific first; blanks and repeats dropped. */
 export function locationLine(item: ReportNewsItem): string {
-  return joinPlace([
-    item.area,
-    item.district,
-    item.governorate ? GOVERNORATE_LABEL[item.governorate] : null,
-  ]);
+  // Every place the story names, "Ramadi, Anbar / Amarah, Maysan"; the
+  // district (typed by hand) belongs with the first.
+  const places = placesOf(item);
+  if (places.length === 0) return joinPlace([item.area, item.district]);
+  return places
+    .map((place, i) =>
+      joinPlace([
+        place.area,
+        i === 0 ? item.district : null,
+        place.governorate ? GOVERNORATE_LABEL[place.governorate] : null,
+      ]),
+    )
+    .filter(Boolean)
+    .join(" / ");
 }
 
 /** Joins place names, skipping blanks and any name already given (an area

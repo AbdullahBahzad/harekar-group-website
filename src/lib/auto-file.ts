@@ -1,5 +1,6 @@
 import type {
   EventClassification,
+  EventPlace,
   EventSeverity,
   GovernorateKey,
   Region,
@@ -22,25 +23,48 @@ import { KURDISTAN_GOVERNORATES, findPlaces } from "@/lib/places";
 
 type Rule<T extends string> = { value: T; words: string[] };
 
-/** Event types, most specific first: the first rule with the most hits wins. */
+/**
+ * Event types, most specific first: the rule with the highest score wins, and
+ * on a tie the earlier (more specific) one. A suicide car bomb is SVBIED, not
+ * IED; an arrest of kidnappers is still an arrest. Words ending in "$" must
+ * match whole.
+ */
 const CLASSIFICATION_RULES: Rule<EventClassification>[] = [
-  { value: "KIDNAPPING", words: ["kidnap", "abduct", "hostage", "اختطاف", "خطف", "مختطف", "ڕفاندن", "ڕفێنرا"] },
-  { value: "EXPLOSION", words: ["explosion", "explosive", "ied", "bomb", "blast", "detonat", "انفجار", "عبوة", "تفجير", "تەقینەوە", "بۆمب"] },
-  { value: "ATTACK", words: ["attack", "drone", "drones", "struck", "drone strike", "airstrike", "air strike", "missile", "rocket", "shelling", "gunmen", "ambush", "assault", "هجوم", "قصف", "مسيرة", "صاروخ", "هێرش", "درۆن", "بۆردومان"] },
-  { value: "ARREST", words: ["arrest", "detain", "apprehend", "captured", "custody", "اعتقال", "القبض", "احتجاز", "دەستگیر", "گیرا"] },
-  { value: "MILITARY_OPERATION", words: ["military operation", "security operation", "clearance operation", "raid", "military", "troops", "army", "peshmerga", "airstrike", "عملية أمنية", "عملية عسكرية", "عسكري", "الجيش", "البيشمركة", "ئۆپەراسیۆنی سەربازی", "پێشمەرگە", "سوپا"] },
-  { value: "PROTEST", words: ["protest", "demonstrat", "sit-in", "rally", "strike by", "احتجاج", "تظاهر", "اعتصام", "خۆپیشاندان", "مانگرتن"] },
-  { value: "CRIME", words: ["murder", "shot dead", "stabbed", "theft", "robbery", "smuggl", "drug", "narcotic", "crime", "قتل", "جريمة", "سرقة", "مخدرات", "تهريب", "کوشتن", "تاوان", "دزی", "ماددەی هۆشبەر"] },
-  { value: "ACCIDENT", words: ["accident", "collision", "crash", "overturn", "drown", "حادث", "تصادم", "غرق", "ڕووداوی هاتووچۆ", "خنکا"] },
+  { value: "SVBIED", words: ["suicide car bomb", "suicide car-bomb", "suicide vehicle", "vbied", "سيارة مفخخة يقودها انتحاري"] },
+  { value: "SVEST", words: ["suicide vest", "suicide belt", "explosive vest", "explosive belt", "suicide bomber", "حزام ناسف", "انتحاري"] },
+  { value: "PBIED", words: ["person-borne", "pbied"] },
+  { value: "BBIED", words: ["body-borne", "body borne", "bbied"] },
+  { value: "UVIED", words: ["sticky bomb", "magnetic bomb", "under-vehicle", "under vehicle", "lasqa", "عبوة لاصقة", "لاصقة"] },
+  { value: "AVIED", words: ["anti-vehicle", "avied", "car bomb", "vehicle bomb", "booby-trapped car", "سيارة مفخخة", "ئۆتۆمبێلی بۆمبڕێژکراو"] },
+  { value: "APIED", words: ["anti-personnel", "apied", "landmine", "land mine", "لغم", "مین"] },
+  { value: "EFP", words: ["explosively formed", "efp"] },
+  { value: "EOD", words: ["defuse", "defused", "bomb squad", "disposal team", "dismantle", "dismantled an explosive", "bomb disposal", "unexploded", "ordnance", "uxo", "mine clearance", "تفكيك", "إبطال مفعول", "مخلفات حربية", "پاککردنەوەی مین"] },
+  { value: "IED", words: ["ied", "roadside bomb", "improvised explosive", "explosive device", "bomb", "explosion", "blast", "detonat", "عبوة", "عبوة ناسفة", "انفجار", "تفجير", "بۆمب", "تەقینەوە"] },
+  { value: "CPX", words: ["complex attack", "coordinated attack", "multiple attackers", "هجوم منسق", "هێرشی هاوکات"] },
+  { value: "SAFIRE", words: ["surface-to-air", "anti-aircraft", "shot down", "air defence", "air defense", "دفاع جوي", "اسقاط"] },
+  { value: "ATGW", words: ["anti-tank missile", "guided missile", "kornet", "atgm", "atgw", "صاروخ موجه"] },
+  { value: "RPG", words: ["rpg", "rocket-propelled", "rocket propelled", "قاذفة", "آر بي جي"] },
+  { value: "IRL", words: ["improvised rocket", "rocket launcher", "launch pad", "منصة صواريخ"] },
+  { value: "IDF", words: ["mortar", "mortars", "rocket attack", "rockets", "katyusha", "shelling", "artillery", "drone strike", "drone attack", "drones", "drone", "airstrike", "air strike", "missile", "هاون", "قصف", "صاروخ", "صواريخ", "مسيرة", "طائرة مسيرة", "بۆردومان", "درۆن", "مووشەک"] },
+  { value: "HMG", words: ["heavy machine gun", "machine-gun", "machine gun", "dshk", "رشاش ثقيل"] },
+  { value: "HG", words: ["hand grenade", "grenade", "قنبلة يدوية", "رمانة", "نارنجۆک"] },
+  { value: "DBS", words: ["drive-by", "drive by shooting", "from a car", "من سيارة مسرعة"] },
+  { value: "SAF", words: ["gunfire", "gunmen", "gunman", "shooting", "shot dead", "opened fire", "small arms", "armed clash", "clashes", "firefight", "اطلاق نار", "إطلاق نار", "مسلحين", "اشتباك", "تەقەکردن", "چەکدار"] },
+  { value: "C_PERS", words: ["kidnap", "abduct", "hostage", "captured", "taken captive", "اختطاف", "خطف", "مختطف", "أسر", "ڕفاندن", "ڕفێنرا"] },
+  { value: "ARREST", words: ["arrest", "detain", "apprehend", "custody", "nabbed", "اعتقال", "القبض", "احتجاز", "دەستگیر", "گیرا"] },
+  { value: "RTA", words: ["traffic accident", "road accident", "car accident", "collision", "crash", "overturn", "حادث سير", "تصادم", "ڕووداوی هاتووچۆ", "پێکدادانی ئۆتۆمبێل"] },
+  { value: "PROTEST", words: ["protest", "demonstrat", "sit-in", "rally", "احتجاج", "تظاهر", "اعتصام", "خۆپیشاندان", "مانگرتن"] },
   { value: "NATURAL_DISASTER", words: ["earthquake", "flood", "storm", "wildfire", "landslide", "drought", "dust storm", "زلزال", "فيضان", "سيول", "عاصفة", "بوومەلەرزە", "لافاو", "ڕەشەبا"] },
-  { value: "ECONOMIC", words: ["oil", "gas", "barrel", "export", "budget", "salary", "salaries", "investment", "dinar", "dollar", "market", "trade", "electricity", "نفط", "غاز", "موازنة", "رواتب", "استثمار", "الدولار", "نەوت", "مووچە", "بودجە", "کارەبا"] },
   { value: "POLITICAL", words: ["parliament", "election", "minister", "government", "cabinet", "governor$", "president", "party", "kdp", "puk", "agreement", "talks", "برلمان", "انتخابات", "وزير", "حكومة", "محافظ", "پەرلەمان", "هەڵبژاردن", "وەزیر", "حکومەت", "پارێزگار"] },
 ];
 
 /** Event types that always file under Security Developments. */
-const SECURITY_TYPES: EventClassification[] = ["KIDNAPPING", "EXPLOSION", "ATTACK", "ARREST", "MILITARY_OPERATION", "CRIME", "PROTEST"];
+const SECURITY_TYPES: EventClassification[] = [
+  "IED", "AVIED", "APIED", "UVIED", "EFP", "SVBIED", "PBIED", "BBIED", "SVEST", "SAF", "DBS", "HMG",
+  "HG", "RPG", "ATGW", "IDF", "IRL", "SAFIRE", "CPX", "C_PERS", "EOD", "ARREST", "PROTEST",
+];
 /** Event types that affect communities rather than security as such. */
-const LOCAL_TYPES: EventClassification[] = ["NATURAL_DISASTER", "ACCIDENT"];
+const LOCAL_TYPES: EventClassification[] = ["NATURAL_DISASTER", "RTA"];
 
 const SECTION_RULES: Rule<ReportCategory>[] = [
   { value: "SECURITY", words: ["security", "isis", "daesh", "pkk", "pmf", "militia", "militant", "terror", "police", "asayish", "checkpoint", "border guard", "الأمن", "داعش", "الحشد", "إرهاب", "الشرطة", "ئاسایش", "تیرۆر", "پۆلیس"] },
@@ -51,7 +75,7 @@ const SECTION_RULES: Rule<ReportCategory>[] = [
 ];
 
 const HIGH_WORDS = ["killed", "dead", "death toll", "deaths", "bodies", "massacre", "suicide", "explosion", "ied", "car bomb", "drone strike", "airstrike", "missile", "rocket attack", "kidnap", "hostage", "isis attack", "قتلى", "مقتل", "انفجار", "مسيرة", "صاروخ", "اختطاف", "کوژرا", "کوژران", "تەقینەوە", "ڕفاندن"];
-const MEDIUM_WORDS = ["injured", "wounded", "arrest", "clash", "protest", "demonstrat", "fire", "accident", "attack", "shooting", "gunfire", "threat", "جرحى", "إصابة", "اعتقال", "اشتباك", "احتجاج", "حريق", "حادث", "بریندار", "دەستگیر", "پێکدادان", "خۆپیشاندان", "ئاگر"];
+const MEDIUM_WORDS = ["injured", "wounded", "arrest", "clash", "protest", "demonstrat", "fire", "accident", "attack", "shooting", "gunfire", "threat", "bomb", "ied", "roadside", "mortar", "shell", "rocket", "grenade", "kidnap", "abduct", "جرحى", "إصابة", "اعتقال", "اشتباك", "احتجاج", "حريق", "حادث", "بریندار", "دەستگیر", "پێکدادان", "خۆپیشاندان", "ئاگر"];
 
 /**
  * Whether normalised text contains a rule word. English words match from the
@@ -102,7 +126,15 @@ const KURDISTAN_WORDS = ["kurdistan", "kri", "krg", "كردستان", "کورد�
 
 export type AutoFiling = Pick<
   ReportNewsItem,
-  "category" | "classification" | "severity" | "governorate" | "area" | "shortSummary"
+  | "category"
+  | "classification"
+  | "severity"
+  | "governorate"
+  | "area"
+  | "latitude"
+  | "longitude"
+  | "places"
+  | "shortSummary"
 > & { region?: Region };
 
 /**
@@ -115,26 +147,37 @@ export function autoFile(title: string, body: string): AutoFiling {
   const story = normalise(body);
   const text = `${headline} ${story}`;
 
-  const classification = bestRule(headline, story, CLASSIFICATION_RULES) ?? "OTHER";
+  // Disposal outranks everything else: "bomb squad defuses explosive device"
+  // is an EOD story, however many explosive words it also contains.
+  const eod = CLASSIFICATION_RULES.find((rule) => rule.value === "EOD")!;
+  const classification =
+    hitCount(headline, eod.words) + hitCount(story, eod.words) > 0
+      ? "EOD"
+      : (bestRule(headline, story, CLASSIFICATION_RULES) ?? "GENERAL");
   const category: ReportCategory = SECURITY_TYPES.includes(classification)
     ? "SECURITY"
     : LOCAL_TYPES.includes(classification)
       ? "LOCAL_INTERNATIONAL"
       : bestRule(headline, story, SECTION_RULES) ??
-      (classification === "ECONOMIC"
-        ? "ECONOMIC"
-        : classification === "POLITICAL"
-          ? "GOVERNANCE_POLITICAL"
-          : "LOCAL_INTERNATIONAL");
+      (classification === "POLITICAL" ? "GOVERNANCE_POLITICAL" : "LOCAL_INTERNATIONAL");
 
   const severity: EventSeverity =
     hitCount(text, HIGH_WORDS) > 0 ? "HIGH" : hitCount(text, MEDIUM_WORDS) > 0 ? "MEDIUM" : "LOW";
 
-  // Place: the headline first, then the body. A named town beats a
-  // governorate name — "Baghdad probes Khor Mor attack" happened at Khor Mor,
-  // and the capital is only where the reaction came from.
-  const pick = (hits: ReturnType<typeof findPlaces>) => hits.find((hit) => hit.area) ?? hits[0];
-  const place = pick(findPlaces(title)) ?? pick(findPlaces(body)) ?? null;
+  // Places: every place the headline names, else every place in the body —
+  // two places in one story become two pins. A named town comes first: in
+  // "Baghdad probes Khor Mor attack" the event is at Khor Mor, and the
+  // capital is only where the reaction came from.
+  const inTitle = findPlaces(title);
+  const placeHits = inTitle.length > 0 ? inTitle : findPlaces(body);
+  const ordered = [...placeHits.filter((hit) => hit.area), ...placeHits.filter((hit) => !hit.area)];
+  const places: EventPlace[] = ordered.slice(0, 6).map((hit) => ({
+    governorate: hit.governorate,
+    area: hit.area,
+    latitude: hit.latitude,
+    longitude: hit.longitude,
+  }));
+  const place = places[0] ?? null;
   const governorate: GovernorateKey | null = place?.governorate ?? null;
 
   return {
@@ -143,6 +186,9 @@ export function autoFile(title: string, body: string): AutoFiling {
     severity,
     governorate,
     area: place?.area ?? null,
+    latitude: place?.latitude ?? null,
+    longitude: place?.longitude ?? null,
+    places,
     shortSummary: firstSentences(body) || null,
     ...(governorate
       ? { region: KURDISTAN_GOVERNORATES.includes(governorate) ? "KURDISTAN" : "IRAQ" }

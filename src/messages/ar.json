@@ -1399,7 +1399,21 @@
         "articlesSearched": "{count, plural, one {تم البحث في مقال واحد} two {تم البحث في مقالين} few {تم البحث في # مقالات} many {تم البحث في # مقالاً} other {تم البحث في # مقال}}",
         "capReached": "تم بلوغ حد البحث — قلّل المصادر لبحث أعمق",
         "inArticle": "(في المقال)"
-      }
+      },
+      "editor": {
+        "edit": "تعديل التفاصيل",
+        "close": "إغلاق المحرر",
+        "addLocation": "إضافة موقع",
+        "addPlace": "إضافة مكان",
+        "removePlace": "إزالة",
+        "place": "المكان {number}",
+        "placeName": "اسم المكان",
+        "mapHint": "انقر على الخريطة لوضع الدبوس المحدد",
+        "addedByHand": "أُضيف يدوياً",
+        "addedByHandHint": "التفاصيل المعلّمة بنقطة أُدخلت يدوياً."
+      },
+      "editReport": "تعديل",
+      "editingNotice": "تعديل التقرير المحفوظ بتاريخ {date}. الحفظ يستبدله."
     },
     "emailing": {
       "title": "مراسلة العملاء",
@@ -1734,18 +1748,33 @@
       "LOCAL_INTERNATIONAL": "المصالح المحلية والدولية"
     },
     "classifications": {
-      "ATTACK": "هجوم",
-      "EXPLOSION": "انفجار / عبوة ناسفة",
-      "KIDNAPPING": "اختطاف",
+      "IED": "IED",
+      "AVIED": "AVIED",
+      "APIED": "APIED",
+      "UVIED": "UVIED",
+      "EFP": "EFP",
+      "SVBIED": "SVBIED",
+      "PBIED": "PBIED",
+      "BBIED": "BBIED",
+      "SVEST": "SVEST",
+      "SAF": "SAF",
+      "DBS": "DBS",
+      "HMG": "HMG",
+      "HG": "HG",
+      "RPG": "RPG",
+      "ATGW": "ATGW",
+      "IDF": "IDF",
+      "IRL": "IRL",
+      "SAFIRE": "SAFIRE",
+      "CPX": "CPX",
+      "RTA": "RTA",
+      "C_PERS": "C-PERS",
+      "EOD": "EOD",
       "ARREST": "اعتقال",
-      "MILITARY_OPERATION": "عملية عسكرية",
       "PROTEST": "احتجاج",
-      "CRIME": "جريمة",
-      "ACCIDENT": "حادث",
       "NATURAL_DISASTER": "كارثة طبيعية",
       "POLITICAL": "سياسي",
-      "ECONOMIC": "اقتصادي",
-      "OTHER": "أخرى"
+      "GENERAL": "أخبار عامة"
     },
     "uncategorised": "عام",
     "shortSummaries": "ملخصات قصيرة لأبرز الأحداث في كردستان",
@@ -1808,20 +1837,31 @@
       "HIGH": "مرتفع",
       "CRITICAL": "حرج"
     },
-    "filters": {
-      "title": "تصفية التقارير",
-      "search": "بحث",
-      "searchPlaceholder": "كلمات في الملخص أو أي حدث…",
+    "regions": {
+      "KURDISTAN": "كردستان",
+      "IRAQ": "عموم العراق"
+    },
+    "newsFilters": {
+      "scope": "النطاق",
+      "category": "الفئة",
+      "eventType": "نوع الحدث",
+      "governorate": "المحافظة",
+      "severity": "الخطورة",
       "from": "من",
       "to": "إلى",
-      "kurdistanThreat": "تهديد كردستان",
-      "iraqThreat": "تهديد العراق",
-      "section": "يتضمن القسم",
-      "severity": "يتضمن الخطورة",
-      "governorate": "يذكر المحافظة",
-      "any": "الكل",
-      "count": "{count, plural, one {تقرير واحد} two {تقريران} few {# تقارير} many {# تقريراً} other {# تقرير}}",
-      "reset": "إعادة ضبط الفلاتر"
+      "all": "الكل",
+      "governoratesSelected": "{count} مناطق",
+      "tacticalAreas": "خريطة المناطق التكتيكية",
+      "results": "{count, plural, one {خبر واحد} two {خبران} few {# أخبار} many {# خبراً} other {# خبر}}",
+      "reports": "{count, plural, one {تقرير واحد} two {تقريران} few {# تقارير} many {# تقريراً} other {# تقرير}}",
+      "clear": "مسح الفلاتر",
+      "unavailable": "غير متاح حالياً: {names}",
+      "none": "لا توجد أخبار تطابق هذه الفلاتر.",
+      "noReports": "لا توجد تقارير تحتوي على أخبار مطابقة.",
+      "noLocation": "لا يوجد موقع",
+      "onMap": "على الخريطة",
+      "viewOnMap": "عرض على الخريطة",
+      "hideMap": "إخفاء الخريطة"
     }
   }
 }

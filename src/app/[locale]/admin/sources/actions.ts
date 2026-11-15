@@ -19,9 +19,12 @@ import {
 import {
   EVENT_CLASSIFICATIONS,
   EVENT_SEVERITIES,
+  MANUAL_FIELDS,
   REPORT_CATEGORIES,
   type EventClassification,
   type EventSeverity,
+  type EventPlace,
+  type ManualField,
   type ReportCategory,
 } from "@/lib/report-shape";
 import { inIraq } from "@/lib/report-geo";
@@ -379,6 +382,57 @@ function readGovernorateMatrix(formData: FormData) {
  * on the way out.
  */
 /**
+ * An item's place list from its JSON field: each entry a known governorate (or
+ * none), an optional town, and an optional pin that must lie inside Iraq.
+ * At most six places — a story naming more is a roundup, not an event.
+ */
+function readPlaces(raw: string | undefined, index: number): EventPlace[] {
+  if (!raw) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`Item ${index + 1} has an unreadable place list`);
+  }
+  if (!Array.isArray(parsed)) return [];
+  return parsed.slice(0, 6).flatMap((entry) => {
+    if (!entry || typeof entry !== "object") return [];
+    const e = entry as Record<string, unknown>;
+    const governorate = typeof e.governorate === "string" ? e.governorate : "";
+    if (governorate && !GOVERNORATES.some((g) => g.key === governorate)) {
+      throw new Error(`Item ${index + 1} has an unknown governorate`);
+    }
+    const area = typeof e.area === "string" ? e.area.trim().slice(0, 120) : "";
+    const hasPin = typeof e.latitude === "number" && typeof e.longitude === "number";
+    if (hasPin && !inIraq(e.latitude as number, e.longitude as number)) {
+      throw new Error(`Item ${index + 1} has a map pin outside Iraq`);
+    }
+    if (!governorate && !hasPin && !area) return [];
+    return [
+      {
+        governorate: (governorate || null) as GovernorateKey | null,
+        area: area || null,
+        latitude: hasPin ? (e.latitude as number) : null,
+        longitude: hasPin ? (e.longitude as number) : null,
+      },
+    ];
+  });
+}
+
+/** Which details were entered by hand: only known field names are kept. */
+function readManual(raw: string | undefined): ManualField[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? [...new Set(parsed.filter((f): f is ManualField => MANUAL_FIELDS.includes(f as ManualField)))]
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * An event's exact map pin, or none. Both coordinates or neither: a lone
  * latitude is a half-typed pin, not a location. A pin outside Iraq is refused
  * rather than drawn off the edge of every event map.
@@ -454,6 +508,10 @@ export async function saveReport(formData: FormData): Promise<SaveReportResult> 
   const areas = formData.getAll("finalArea").map(String);
   const lats = formData.getAll("finalLat").map(String);
   const lngs = formData.getAll("finalLng").map(String);
+  // One JSON list per item: every place it names, and which details were
+  // entered by hand.
+  const placeLists = formData.getAll("finalPlaces").map(String);
+  const manualLists = formData.getAll("finalManual").map(String);
 
   if (titles.length === 0) throw new Error("Nothing to save");
 
@@ -516,7 +574,16 @@ export async function saveReport(formData: FormData): Promise<SaveReportResult> 
       district: (districts[i] ?? "").trim() || null,
       area: (areas[i] ?? "").trim() || null,
       ...readPin(lats[i], lngs[i], i),
+      places: readPlaces(placeLists[i], i),
+      manual: readManual(manualLists[i]),
     };
+  }).map((item) => {
+    // The single-place fields always mirror the first place, so readers that
+    // only want one (filters, the brief's charts) see the same answer.
+    const first = item.places[0];
+    return first
+      ? { ...item, governorate: first.governorate, area: first.area ?? item.area, latitude: first.latitude, longitude: first.longitude }
+      : item;
   });
 
   // Only the governorate matrix is stored in `content` now; the items are the
@@ -569,6 +636,8 @@ export async function saveReport(formData: FormData): Promise<SaveReportResult> 
         area: item.area ?? null,
         latitude: item.latitude ?? null,
         longitude: item.longitude ?? null,
+        places: item.places,
+        manualFields: item.manual,
         sourceUrl: item.url,
       })),
     });

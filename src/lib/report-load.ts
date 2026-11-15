@@ -3,9 +3,12 @@ import {
   EVENT_CLASSIFICATIONS,
   EVENT_SEVERITIES,
   GOVERNORATES,
+  MANUAL_FIELDS,
   REGIONS,
   type EventClassification,
   type EventSeverity,
+  type EventPlace,
+  type ManualField,
   type GovernorateKey,
   type GovernorateRiskEntry,
   type Region,
@@ -55,7 +58,32 @@ export function eventToItem(event: ReportEvent): ReportNewsItem {
     area: event.area,
     latitude: event.latitude,
     longitude: event.longitude,
+    places: parsePlaces(event.places),
+    manual: event.manualFields.filter((field): field is ManualField =>
+      (MANUAL_FIELDS as readonly string[]).includes(field),
+    ),
   };
+}
+
+/**
+ * The stored place list, checked entry by entry — the column is JSON, so a
+ * malformed entry is dropped rather than trusted. Events saved before the
+ * column existed have none; `placesOf` then falls back to the single-place
+ * fields.
+ */
+export function parsePlaces(raw: Prisma.JsonValue | null): EventPlace[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry) => {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return [];
+    const e = entry as Record<string, unknown>;
+    const governorate =
+      typeof e.governorate === "string" && isGovernorate(e.governorate) ? e.governorate : null;
+    const area = typeof e.area === "string" && e.area.trim() ? e.area.trim() : null;
+    const latitude = typeof e.latitude === "number" ? e.latitude : null;
+    const longitude = typeof e.longitude === "number" ? e.longitude : null;
+    if (!governorate && latitude == null && !area) return [];
+    return [{ governorate, area, latitude, longitude }];
+  });
 }
 
 export function reportContentOf(row: {

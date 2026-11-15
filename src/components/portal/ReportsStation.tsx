@@ -3,16 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
-  EVENT_SEVERITIES,
-  GOVERNORATES,
-  REPORT_CATEGORIES,
-  THREAT_LEVELS,
   type ConsoleReport,
   type ReportNewsItem,
 } from "@/lib/report-shape";
 import { categoryColor, joinPlace } from "@/lib/pdf/report-labels";
 import { orderReportEvents } from "@/lib/report-order";
+import { placesOf } from "@/lib/report-geo";
 import ReportEventMap from "@/components/portal/ReportEventMap";
+import { NO_NEWS_FILTERS, NewsFilters, filtersActive, type NewsFilterState } from "@/components/news/NewsFilters";
+import { ReportTags, historyPins, matchingItems } from "@/components/news/ReportHistory";
 import Reveal from "@/components/Reveal";
 import {
   ByGovernorate,
@@ -58,8 +57,17 @@ export default function ReportsStation({
 }) {
   const t = useTranslations("portal.reports");
   const [tab, setTab] = useState<Tab>("brief");
-  const [filters, setFilters] = useState<ReportFilterState>(NO_FILTERS);
-  const filteredBriefs = useMemo(() => applyReportFilters(recentBriefs, filters), [recentBriefs, filters]);
+  const v = useTranslations("reportVocab");
+  const [filters, setFilters] = useState<NewsFilterState>(NO_NEWS_FILTERS);
+  // A report shows when any of its stories passes every filter; its row then
+  // carries the tags (and map) of those stories.
+  const filteredBriefs = useMemo<ArchiveRow[]>(
+    () =>
+      recentBriefs
+        .map((report) => ({ report, items: matchingItems(filters, report) }))
+        .filter((row) => row.items.length > 0 || !filtersActive(filters)),
+    [recentBriefs, filters],
+  );
 
   const tabs: { id: Tab; label: string }[] = [
     { id: "brief", label: t("tabBrief") },
@@ -135,7 +143,15 @@ export default function ReportsStation({
         ))}
 
       {tab !== "brief" && (
-        <ReportFilters reports={recentBriefs} filters={filters} onChange={setFilters} count={filteredBriefs.length} />
+        <section className="border-bone/14 bg-surface/40 mb-6 rounded-2xl border p-4">
+          <NewsFilters
+            value={filters}
+            onChange={setFilters}
+            pins={historyPins(filters, recentBriefs)}
+            summary={v("newsFilters.reports", { count: filteredBriefs.length })}
+            wide
+          />
+        </section>
       )}
 
       {tab === "logs" && <BriefingLogs reports={filteredBriefs} />}
@@ -276,7 +292,9 @@ function DailyBrief({
   );
 }
 
-function BriefingLogs({ reports }: { reports: ConsoleReport[] }) {
+type ArchiveRow = { report: ConsoleReport; items: ReportNewsItem[] };
+
+function BriefingLogs({ reports }: { reports: ArchiveRow[] }) {
   const t = useTranslations("portal.reports");
   const locale = useLocale();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -285,7 +303,7 @@ function BriefingLogs({ reports }: { reports: ConsoleReport[] }) {
 
   return (
     <ul className="border-bone/14 divide-bone/10 divide-y rounded-2xl border">
-      {reports.map((report) => {
+      {reports.map(({ report, items }) => {
         const open = openId === report.id;
         return (
           <li key={report.id}>
@@ -315,6 +333,9 @@ function BriefingLogs({ reports }: { reports: ConsoleReport[] }) {
                 {t("itemCount", { count: report.content.items.length })}
               </span>
             </button>
+            <div className="px-5 pb-3 ps-12">
+              <ReportTags items={items} />
+            </div>
 
             {open && (
               <div className="border-bone/10 border-t px-5 py-5">
@@ -328,16 +349,18 @@ function BriefingLogs({ reports }: { reports: ConsoleReport[] }) {
   );
 }
 
-function ReportsTable({ reports }: { reports: ConsoleReport[] }) {
+function ReportsTable({ reports }: { reports: ArchiveRow[] }) {
   const t = useTranslations("portal.reports");
+  const v = useTranslations("reportVocab");
   const locale = useLocale();
+  const [mapId, setMapId] = useState<string | null>(null);
 
   if (reports.length === 0) return <EmptyState message={t("noBriefYet")} />;
 
   return (
     <div className="border-bone/14 overflow-hidden rounded-2xl border">
       <ul className="divide-bone/10 divide-y">
-        {reports.map((report) => (
+        {reports.map(({ report, items }) => (
           <li key={report.id} className="flex flex-wrap items-center gap-3 px-5 py-3.5">
             <span className="text-bone min-w-[9rem] flex-1 text-sm">
               {formatDate(new Date(report.date), locale, {
@@ -357,7 +380,23 @@ function ReportsTable({ reports }: { reports: ConsoleReport[] }) {
             <span className="text-bone/50 shrink-0 text-xs tabular-nums">
               {t("itemCount", { count: report.content.items.length })}
             </span>
+            <div className="w-full">
+              <ReportTags items={items} />
+            </div>
             <PdfLinks reportId={report.id} />
+            <button
+              type="button"
+              onClick={() => setMapId(mapId === report.id ? null : report.id)}
+              aria-expanded={mapId === report.id}
+              className="border-bone/26 text-bone/75 hover:border-gold hover:text-gold-deep flex min-h-9 shrink-0 cursor-pointer items-center rounded-full border px-4 text-xs transition-colors"
+            >
+              {mapId === report.id ? v("newsFilters.hideMap") : v("newsFilters.viewOnMap")}
+            </button>
+            {mapId === report.id && (
+              <div className="w-full">
+                <ReportEventMap items={items} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
@@ -392,12 +431,17 @@ function ReportBody({ items }: { items: ReportNewsItem[] }) {
   const { sections, numbered } = orderReportEvents(items);
   const kurdistan = numbered.filter(({ item }) => item.region === "KURDISTAN");
 
-  const place = (item: ReportNewsItem) =>
-    joinPlace([
-      item.area,
-      item.district,
-      item.governorate ? v(`governorates.${item.governorate}`) : null,
-    ]);
+  // Every place the story names, in the reader's language: "Ramadi, Anbar / Tarmiyah, Baghdad".
+  const place = (item: ReportNewsItem) => {
+    const places = placesOf(item);
+    if (places.length === 0) return joinPlace([item.area, item.district]);
+    return places
+      .map((p, i) =>
+        joinPlace([p.area, i === 0 ? item.district : null, p.governorate ? v(`governorates.${p.governorate}`) : null]),
+      )
+      .filter(Boolean)
+      .join(" / ");
+  };
 
   return (
     <>
@@ -487,176 +531,5 @@ function EmptyState({ message }: { message: string }) {
     <p className="border-bone/14 text-bone/50 rounded-2xl border border-dashed px-6 py-14 text-center text-sm">
       {message}
     </p>
-  );
-}
-
-/* ---- report filters --------------------------------------------------------- */
-
-type ReportFilterState = {
-  query: string;
-  from: string;
-  to: string;
-  kurdistanThreat: string;
-  iraqThreat: string;
-  category: string;
-  severity: string;
-  governorate: string;
-};
-
-const NO_FILTERS: ReportFilterState = {
-  query: "",
-  from: "",
-  to: "",
-  kurdistanThreat: "",
-  iraqThreat: "",
-  category: "",
-  severity: "",
-  governorate: "",
-};
-
-/**
- * Narrows the report archive. Report-level filters (date, the two threat
- * levels) test the report itself; event-level ones (text, section, severity,
- * governorate) keep a report when at least one of its events matches, since
- * a reader looking for "Kirkuk" wants every report that mentions Kirkuk.
- */
-function applyReportFilters(reports: ConsoleReport[], f: ReportFilterState): ConsoleReport[] {
-  const query = f.query.trim().toLowerCase();
-  return reports.filter((report) => {
-    const day = report.date.slice(0, 10);
-    if (f.from && day < f.from) return false;
-    if (f.to && day > f.to) return false;
-    if (f.kurdistanThreat && report.kurdistanThreat !== f.kurdistanThreat) return false;
-    if (f.iraqThreat && report.iraqThreat !== f.iraqThreat) return false;
-    const items = report.content.items;
-    if (f.category && !items.some((item) => item.category === f.category)) return false;
-    if (f.severity && !items.some((item) => item.severity === f.severity)) return false;
-    if (f.governorate && !items.some((item) => item.governorate === f.governorate)) return false;
-    if (query) {
-      const text = [
-        report.executiveSummary,
-        ...items.flatMap((item) => [item.title, item.body, item.shortSummary, item.area, item.district]),
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      if (!text.includes(query)) return false;
-    }
-    return true;
-  });
-}
-
-function ReportFilters({
-  reports,
-  filters,
-  onChange,
-  count,
-}: {
-  reports: ConsoleReport[];
-  filters: ReportFilterState;
-  onChange: (next: ReportFilterState) => void;
-  count: number;
-}) {
-  const v = useTranslations("reportVocab");
-  const set = (patch: Partial<ReportFilterState>) => onChange({ ...filters, ...patch });
-  const active = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
-  // Only governorates that actually appear in the archive are offered.
-  const governorates = GOVERNORATES.map((g) => g.key).filter((key) =>
-    reports.some((report) => report.content.items.some((item) => item.governorate === key)),
-  );
-  const control =
-    "border-bone/16 bg-white text-bone focus:border-gold min-h-11 w-full cursor-pointer rounded-xl border px-3 text-sm outline-none";
-  const label = "text-bone/55 mb-1 block text-[11px] tracking-[0.14em] uppercase";
-
-  return (
-    <section aria-label={v("filters.title")} className="border-bone/14 bg-surface/40 mb-6 space-y-3 rounded-2xl border p-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <label className="sm:col-span-2">
-          <span className={label}>{v("filters.search")}</span>
-          <input
-            type="search"
-            value={filters.query}
-            onChange={(e) => set({ query: e.target.value })}
-            placeholder={v("filters.searchPlaceholder")}
-            className={`${control} cursor-text`}
-          />
-        </label>
-        <label>
-          <span className={label}>{v("filters.from")}</span>
-          <input type="date" value={filters.from} onChange={(e) => set({ from: e.target.value })} className={control} />
-        </label>
-        <label>
-          <span className={label}>{v("filters.to")}</span>
-          <input type="date" value={filters.to} onChange={(e) => set({ to: e.target.value })} className={control} />
-        </label>
-        <label>
-          <span className={label}>{v("filters.kurdistanThreat")}</span>
-          <select value={filters.kurdistanThreat} onChange={(e) => set({ kurdistanThreat: e.target.value })} className={control}>
-            <option value="">{v("filters.any")}</option>
-            {THREAT_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {v(`threatLevels.${level}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className={label}>{v("filters.iraqThreat")}</span>
-          <select value={filters.iraqThreat} onChange={(e) => set({ iraqThreat: e.target.value })} className={control}>
-            <option value="">{v("filters.any")}</option>
-            {THREAT_LEVELS.map((level) => (
-              <option key={level} value={level}>
-                {v(`threatLevels.${level}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className={label}>{v("filters.section")}</span>
-          <select value={filters.category} onChange={(e) => set({ category: e.target.value })} className={control}>
-            <option value="">{v("filters.any")}</option>
-            {REPORT_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {v(`categories.${category}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className={label}>{v("filters.severity")}</span>
-          <select value={filters.severity} onChange={(e) => set({ severity: e.target.value })} className={control}>
-            <option value="">{v("filters.any")}</option>
-            {EVENT_SEVERITIES.map((level) => (
-              <option key={level} value={level}>
-                {v(`severities.${level}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          <span className={label}>{v("filters.governorate")}</span>
-          <select value={filters.governorate} onChange={(e) => set({ governorate: e.target.value })} className={control}>
-            <option value="">{v("filters.any")}</option>
-            {governorates.map((key) => (
-              <option key={key} value={key}>
-                {v(`governorates.${key}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-bone/60 text-xs tabular-nums">{v("filters.count", { count })}</span>
-        {active && (
-          <button
-            type="button"
-            onClick={() => onChange(NO_FILTERS)}
-            className="text-gold-deep hover:text-gold-deep cursor-pointer text-xs underline-offset-4 hover:underline"
-          >
-            {v("filters.reset")}
-          </button>
-        )}
-      </div>
-    </section>
   );
 }

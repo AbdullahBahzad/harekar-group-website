@@ -30,23 +30,43 @@ export const REPORT_CATEGORIES = [
 export type ReportCategory = (typeof REPORT_CATEGORIES)[number];
 
 /**
- * What kind of event it was — finer than the category, and what an event map
- * draws its icon from. Stored as plain text, so adding a value needs no
- * migration, only an icon and a label.
+ * What kind of event it was: the security abbreviations from the report's
+ * own acronym list (IED, SAF, IDF, RTA, C-PERS …), as the client asked, plus
+ * four plain types for common news that has no abbreviation, and "General
+ * news" for everything else. Event maps and filters key off these. Stored as
+ * plain text, so adding a value needs no migration, only a label.
+ *
+ * `C_PERS` is written with an underscore here (C-PERS when shown) so it is
+ * safe as a translation key.
  */
 export const EVENT_CLASSIFICATIONS = [
-  "ATTACK",
-  "EXPLOSION",
-  "KIDNAPPING",
+  "IED",
+  "AVIED",
+  "APIED",
+  "UVIED",
+  "EFP",
+  "SVBIED",
+  "PBIED",
+  "BBIED",
+  "SVEST",
+  "SAF",
+  "DBS",
+  "HMG",
+  "HG",
+  "RPG",
+  "ATGW",
+  "IDF",
+  "IRL",
+  "SAFIRE",
+  "CPX",
+  "RTA",
+  "C_PERS",
+  "EOD",
   "ARREST",
-  "MILITARY_OPERATION",
   "PROTEST",
-  "CRIME",
-  "ACCIDENT",
   "NATURAL_DISASTER",
   "POLITICAL",
-  "ECONOMIC",
-  "OTHER",
+  "GENERAL",
 ] as const;
 export type EventClassification = (typeof EVENT_CLASSIFICATIONS)[number];
 
@@ -64,6 +84,29 @@ export type EventSeverity = (typeof EVENT_SEVERITIES)[number];
  * without them and the operator fills them in; events migrated from reports
  * filed before categories existed have no category at all.
  */
+/** One place a story names: a map pin, at the town or the governorate capital. */
+export type EventPlace = {
+  governorate: GovernorateKey | null;
+  /** Town, neighbourhood or site; null when only the governorate is known. */
+  area: string | null;
+  /** Exact pin; null means "use the governorate capital". */
+  latitude: number | null;
+  longitude: number | null;
+};
+
+/** Details an operator can enter by hand — what `manual` lists. */
+export const MANUAL_FIELDS = [
+  "region",
+  "category",
+  "classification",
+  "severity",
+  "governorate",
+  "area",
+  "latitude",
+  "longitude",
+] as const;
+export type ManualField = (typeof MANUAL_FIELDS)[number];
+
 export type ReportNewsItem = {
   title: string;
   body: string;
@@ -81,6 +124,10 @@ export type ReportNewsItem = {
   /** Exact pin, when known. Without it the map places the event at its governorate. */
   latitude?: number | null;
   longitude?: number | null;
+  /** Every place named (first = the fields above). Empty = "No location". */
+  places?: EventPlace[];
+  /** Details entered or corrected by hand. */
+  manual?: ManualField[];
 };
 
 /**

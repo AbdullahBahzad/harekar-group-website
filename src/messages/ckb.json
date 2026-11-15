@@ -1399,7 +1399,21 @@
         "articlesSearched": "گەڕان لە {count} بابەتدا",
         "capReached": "سنووری گەڕان گەیشت — سەرچاوەکان کەم بکەرەوە بۆ گەڕانی قووڵتر",
         "inArticle": "(لە بابەتدا)"
-      }
+      },
+      "editor": {
+        "edit": "دەستکاریکردنی وردەکاری",
+        "close": "داخستنی دەستکاریکەر",
+        "addLocation": "زیادکردنی شوێن",
+        "addPlace": "زیادکردنی شوێن",
+        "removePlace": "لابردن",
+        "place": "شوێنی {number}",
+        "placeName": "ناوی شوێن",
+        "mapHint": "کرتە لە نەخشەکە بکە بۆ دانانی دەرزی دیاریکراو",
+        "addedByHand": "بە دەست زیادکراوە",
+        "addedByHandHint": "ئەو وردەکاریانەی خاڵیان لەسەرە بە دەست تۆمارکراون."
+      },
+      "editReport": "دەستکاری",
+      "editingNotice": "دەستکاریکردنی ڕاپۆرتی پاشەکەوتکراوی {date}. پاشەکەوتکردن جێگەی دەگرێتەوە."
     },
     "emailing": {
       "title": "ئیمەیلکردنی کڕیاران",
@@ -1734,18 +1748,33 @@
       "LOCAL_INTERNATIONAL": "بەرژەوەندییە ناوخۆیی و نێودەوڵەتییەکان"
     },
     "classifications": {
-      "ATTACK": "هێرش",
-      "EXPLOSION": "تەقینەوە / بۆمبی چێنراو",
-      "KIDNAPPING": "ڕفاندن",
+      "IED": "IED",
+      "AVIED": "AVIED",
+      "APIED": "APIED",
+      "UVIED": "UVIED",
+      "EFP": "EFP",
+      "SVBIED": "SVBIED",
+      "PBIED": "PBIED",
+      "BBIED": "BBIED",
+      "SVEST": "SVEST",
+      "SAF": "SAF",
+      "DBS": "DBS",
+      "HMG": "HMG",
+      "HG": "HG",
+      "RPG": "RPG",
+      "ATGW": "ATGW",
+      "IDF": "IDF",
+      "IRL": "IRL",
+      "SAFIRE": "SAFIRE",
+      "CPX": "CPX",
+      "RTA": "RTA",
+      "C_PERS": "C-PERS",
+      "EOD": "EOD",
       "ARREST": "دەستگیرکردن",
-      "MILITARY_OPERATION": "ئۆپەراسیۆنی سەربازی",
       "PROTEST": "خۆپیشاندان",
-      "CRIME": "تاوان",
-      "ACCIDENT": "ڕووداو",
       "NATURAL_DISASTER": "کارەساتی سروشتی",
       "POLITICAL": "سیاسی",
-      "ECONOMIC": "ئابووری",
-      "OTHER": "هیتر"
+      "GENERAL": "هەواڵی گشتی"
     },
     "uncategorised": "گشتی",
     "shortSummaries": "کورتەی ڕووداوە سەرەکییەکانی کوردستان",
@@ -1808,20 +1837,31 @@
       "HIGH": "بەرز",
       "CRITICAL": "مەترسیدار"
     },
-    "filters": {
-      "title": "فلتەرکردنی ڕاپۆرتەکان",
-      "search": "گەڕان",
-      "searchPlaceholder": "وشە لە کورتە یان هەر ڕووداوێکدا…",
+    "regions": {
+      "KURDISTAN": "کوردستان",
+      "IRAQ": "سەرانسەری عێراق"
+    },
+    "newsFilters": {
+      "scope": "بوار",
+      "category": "پۆل",
+      "eventType": "جۆری ڕووداو",
+      "governorate": "پارێزگا",
+      "severity": "مەترسی",
       "from": "لە",
       "to": "بۆ",
-      "kurdistanThreat": "هەڕەشەی کوردستان",
-      "iraqThreat": "هەڕەشەی عێراق",
-      "section": "بەشی تێدایە",
-      "severity": "مەترسی تێدایە",
-      "governorate": "باسی پارێزگا دەکات",
-      "any": "هەموو",
-      "count": "{count} ڕاپۆرت",
-      "reset": "ڕێکخستنەوەی فلتەرەکان"
+      "all": "هەموو",
+      "governoratesSelected": "{count} ناوچە",
+      "tacticalAreas": "نەخشەی ناوچە تاکتیکییەکان",
+      "results": "{count} هەواڵ",
+      "reports": "{count} ڕاپۆرت",
+      "clear": "سڕینەوەی فلتەرەکان",
+      "unavailable": "لە ئێستادا بەردەست نییە: {names}",
+      "none": "هیچ هەواڵێک لەگەڵ ئەم فلتەرانە ناگونجێت.",
+      "noReports": "هیچ ڕاپۆرتێک هەواڵی گونجاوی تێدا نییە.",
+      "noLocation": "شوێن نییە",
+      "onMap": "لەسەر نەخشە",
+      "viewOnMap": "بینین لەسەر نەخشە",
+      "hideMap": "شاردنەوەی نەخشە"
     }
   }
 }

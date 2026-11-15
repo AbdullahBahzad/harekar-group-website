@@ -1,7 +1,7 @@
 import { Polygon, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import { IRAQ_BOUNDS, iraqBorder } from "@/data/iraq";
 import { governorateShapes } from "@/data/iraq-governorates";
-import { eventPin } from "@/lib/report-geo";
+import { eventPins, type EventPin } from "@/lib/report-geo";
 import type { ReportNewsItem } from "@/lib/report-shape";
 import {
   CATEGORY_COLOR,
@@ -143,12 +143,15 @@ const styles = StyleSheet.create({
 export function EventMap({ events, width = MAP_W }: { events: MappedEvent[]; width?: number }) {
   const mapW = width;
   const mapH = Math.round((width * MAP_H) / MAP_W);
-  const placed = events
-    .map((event) => ({ ...event, pin: eventPin(event.item) }))
-    .filter((event): event is MappedEvent & { pin: NonNullable<ReturnType<typeof eventPin>> } =>
-      Boolean(event.pin),
-    );
+  // One pin per place: a story naming two places gets two pins with its number.
+  const placed: (MappedEvent & { pin: EventPin })[] = events.flatMap((event) =>
+    eventPins(event.item).map((pin) => ({ ...event, pin })),
+  );
   if (placed.length === 0) return null;
+  // The key table lists each mapped event once, however many pins it has.
+  const listed = placed.filter(
+    (event, i) => placed.findIndex((other) => other.number === event.number) === i,
+  );
 
   const project = projector(fitBounds(placed.map((event) => event.pin), mapW, mapH), mapH);
   const points = (ring: [number, number][]) =>
@@ -214,11 +217,11 @@ export function EventMap({ events, width = MAP_W }: { events: MappedEvent[]; wid
           </Text>
         ))}
 
-        {pins.map(({ event, x, y }) => {
+        {pins.map(({ event, x, y }, pinIndex) => {
           const color = categoryColor(event.item.category);
           return (
             <View
-              key={event.number}
+              key={`${event.number}-${pinIndex}`}
               style={[
                 styles.pin,
                 {
@@ -265,7 +268,7 @@ export function EventMap({ events, width = MAP_W }: { events: MappedEvent[]; wid
         <Text style={[styles.th, styles.colPlace]}>Location</Text>
         <Text style={[styles.th, styles.colType]}>Type</Text>
       </View>
-      {placed.map((event) => (
+      {listed.map((event) => (
         <View key={event.number} style={styles.row} wrap={false}>
           <Text style={styles.colNo}>{event.number}</Text>
           {showDates && <Text style={styles.colDate}>{event.dateLabel ?? ""}</Text>}

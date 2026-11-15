@@ -5,6 +5,14 @@ import { useFormStatus } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDate } from "@/lib/admin-format";
 import Panel from "@/components/admin/Panel";
+import EventEditor from "@/components/admin/EventEditor";
+import HeadlineBrowser from "@/components/admin/HeadlineBrowser";
+import dynamic from "next/dynamic";
+import { NO_NEWS_FILTERS, NewsFilters, filtersActive, type NewsFilterState } from "@/components/news/NewsFilters";
+import { ReportTags, historyPins, matchingItems } from "@/components/news/ReportHistory";
+
+// Leaflet touches `window` at import time.
+const ReportEventMap = dynamic(() => import("@/components/portal/ReportEventMap"), { ssr: false });
 import { Link } from "@/i18n/navigation";
 import {
   generateReportDraft,
@@ -36,13 +44,8 @@ import {
   RISK_TRENDS,
   GOVERNORATES,
   REGION_GROUPS,
-  REPORT_CATEGORIES,
-  EVENT_CLASSIFICATIONS,
-  EVENT_SEVERITIES,
 } from "@/lib/report-shape";
-import { meetsMinimumSeverity } from "@/lib/headline-relevance";
-import { inIraq } from "@/lib/report-geo";
-import { autoFile } from "@/lib/auto-file";
+import { inIraq, placesOf } from "@/lib/report-geo";
 import type {
   ConsoleReport,
   Region,
@@ -50,11 +53,7 @@ import type {
   ThreatLevel,
   RiskTrend,
   GovernorateKey,
-  ReportCategory,
-  EventClassification,
-  EventSeverity,
 } from "@/lib/report-shape";
-import type { Headline } from "@/lib/headlines";
 
 // Re-exported so existing importers of this component keep working; the type
 // itself now lives in `report-shape`, which the server may safely import.
@@ -101,6 +100,7 @@ export default function ReportConsole({
   sources: CombinedSource[];
 }) {
   const t = useTranslations("admin");
+  const v = useTranslations("reportVocab");
   const locale = useLocale();
   const [sources, setSources] = useState<SourceRow[]>([newRow()]);
   const [draftItems, setDraftItems] = useState<ReportNewsItem[] | null>(null);
@@ -111,6 +111,10 @@ export default function ReportConsole({
    */
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
+  /** The day of the saved report loaded into the editor, if one is. */
+  const [editingDate, setEditingDate] = useState<string | null>(null);
+  const [historyFilters, setHistoryFilters] = useState<NewsFilterState>(NO_NEWS_FILTERS);
+  const [historyMapId, setHistoryMapId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   // Kept separate from `isPending` above: fetching or pulling headlines
@@ -147,11 +151,6 @@ export default function ReportConsole({
   const [keywordStats, setKeywordStats] = useState<Omit<KeywordFetchResult, "groups"> | null>(null);
   const [watchlistSaved, setWatchlistSaved] = useState(false);
   const [isSavingWatchlist, startSaveWatchlist] = useTransition();
-  // Client-side only — narrows what the fetched checklist *shows*, not what
-  // gets fetched. Nothing here is sent back to the server.
-  const [minSeverity, setMinSeverity] = useState<ThreatLevel>("LOW");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
 
   // The "add a source" form, and pending state for both add and delete.
   const [showAddSource, setShowAddSource] = useState(false);
@@ -331,22 +330,7 @@ export default function ReportConsole({
     });
   }
 
-  /**
-   * Whether a fetched headline should still show under the current
-   * severity/date filters — client-side only, narrows what is *displayed*
-   * from what `fetchAllSourceHeadlines` already returned, so changing a
-   * filter never needs a re-fetch. A headline with no detected date (most
-   * of them, on several sources — see `headline-date.ts`) always passes the
-   * date filter rather than being guessed out of range.
-   */
-  function isHeadlineVisible(headline: Headline): boolean {
-    if (!meetsMinimumSeverity(headline.title, minSeverity)) return false;
-    if (headline.date) {
-      if (dateFrom && headline.date < dateFrom) return false;
-      if (dateTo && headline.date > dateTo) return false;
-    }
-    return true;
-  }
+
 
   function toggleHeadline(defaultRegion: Region, headline: { title: string; url: string }) {
     setCheckedHeadlines((prev) => {
@@ -360,15 +344,6 @@ export default function ReportConsole({
     });
   }
 
-  function setCheckedHeadlineRegion(url: string, region: Region) {
-    setCheckedHeadlines((prev) => {
-      const existing = prev.get(url);
-      if (!existing) return prev;
-      const next = new Map(prev);
-      next.set(url, { ...existing, region });
-      return next;
-    });
-  }
 
   /**
    * Fetches each checked story's own text and drops it straight into the
@@ -454,12 +429,14 @@ export default function ReportConsole({
     }
     // A map pin needs both coordinates, inside Iraq — the server refuses
     // anything else, so say which problem it is rather than "Save failed".
-    const badPin = draftItems.some((item) => {
-      const hasLat = item.latitude != null;
-      const hasLng = item.longitude != null;
-      if (!hasLat && !hasLng) return false;
-      return !(hasLat && hasLng && inIraq(item.latitude!, item.longitude!));
-    });
+    const badPin = draftItems.some((item) =>
+      placesOf(item).some((place) => {
+        const hasLat = place.latitude != null;
+        const hasLng = place.longitude != null;
+        if (!hasLat && !hasLng) return false;
+        return !(hasLat && hasLng && inIraq(place.latitude!, place.longitude!));
+      }),
+    );
     if (badPin) {
       setErrorKey("reports.pinOutsideIraq");
       return;
@@ -468,8 +445,11 @@ export default function ReportConsole({
     // A day has one report: saving onto a day that already has one replaces
     // it, so that only happens once the operator has said so.
     const replacing = reports.some((report) => report.date.slice(0, 10) === date);
+    // Saving an opened report back onto its own day is the point of editing
+    // it, so that needs no second question.
     if (
       replacing &&
+      date !== editingDate &&
       !window.confirm(
         t("reports.replaceConfirm", {
           date: formatDate(new Date(`${date}T00:00:00Z`), locale, {
@@ -515,6 +495,8 @@ export default function ReportConsole({
       formData.append("finalArea", item.area ?? "");
       formData.append("finalLat", item.latitude == null ? "" : String(item.latitude));
       formData.append("finalLng", item.longitude == null ? "" : String(item.longitude));
+      formData.append("finalPlaces", JSON.stringify(placesOf(item)));
+      formData.append("finalManual", JSON.stringify(item.manual ?? []));
     }
 
     startTransition(async () => {
@@ -526,6 +508,7 @@ export default function ReportConsole({
           return;
         }
         setDraftItems(null);
+        setEditingDate(null);
         setSources([newRow()]);
         setSavedNotice(true);
         setTimeout(() => setSavedNotice(false), 4000);
@@ -533,6 +516,31 @@ export default function ReportConsole({
         setErrorKey("common.saveFailed");
       }
     });
+  }
+
+  /** Loads a saved report into the review panel, to change and save over itself. */
+  function handleEdit(report: ConsoleReport) {
+    setErrorKey(null);
+    const day = report.date.slice(0, 10);
+    setEditingDate(day);
+    setDate(day);
+    setKurdistanThreat(report.kurdistanThreat);
+    setIraqThreat(report.iraqThreat);
+    setPoliticalKurdistan(report.politicalKurdistan ?? "");
+    setPoliticalIraq(report.politicalIraq ?? "");
+    setWeather(report.weather ?? "");
+    setExecutiveSummary(report.executiveSummary ?? "");
+    const saved = new Map((report.content.governorates ?? []).map((row) => [row.governorate, row]));
+    setGovernorateMatrix(
+      Object.fromEntries(
+        GOVERNORATES.map(({ key }) => {
+          const row = saved.get(key);
+          return [key, row ? { risk: row.risk, trend: row.trend, driver: row.driver } : { risk: "MODERATE", trend: "STABLE", driver: "" }];
+        }),
+      ) as Record<GovernorateKey, GovernorateRow>,
+    );
+    setDraftItems(report.content.items.map((item) => ({ ...item, places: placesOf(item) })));
+    document.getElementById("report-review")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function handleDelete(id: string) {
@@ -544,6 +552,9 @@ export default function ReportConsole({
   }
 
   const [emailOpenId, setEmailOpenId] = useState<string | null>(null);
+  const shownReports = reports
+    .map((report) => ({ report, items: matchingItems(historyFilters, report) }))
+    .filter((row) => row.items.length > 0 || !filtersActive(historyFilters));
 
   return (
     <div className="space-y-5">
@@ -782,170 +793,15 @@ export default function ReportConsole({
               </div>
 
               {headlineGroups && (
-                <div className="flex flex-wrap items-end gap-3 text-xs">
-                  <Field label={t("reports.minSeverity")}>
-                    <select
-                      value={minSeverity}
-                      onChange={(e) =>
-                        setMinSeverity(e.target.value as ThreatLevel)
-                      }
-                      className="border-bone/12 bg-white text-bone focus:border-gold cursor-pointer border px-2 py-1.5 text-xs outline-none"
-                    >
-                      {THREAT_LEVELS.map((level) => (
-                        <option key={level} value={level}>
-                          {t(`reports.threat.${level}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label={t("reports.dateFrom")}>
-                    <input
-                      type="date"
-                      value={dateFrom}
-                      onChange={(e) => setDateFrom(e.target.value)}
-                      className="border-bone/12 bg-white text-bone focus:border-gold border px-2 py-1.5 text-xs outline-none"
-                    />
-                  </Field>
-                  <Field label={t("reports.dateTo")}>
-                    <input
-                      type="date"
-                      value={dateTo}
-                      onChange={(e) => setDateTo(e.target.value)}
-                      className="border-bone/12 bg-white text-bone focus:border-gold border px-2 py-1.5 text-xs outline-none"
-                    />
-                  </Field>
-                  {(minSeverity !== "LOW" || dateFrom || dateTo) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMinSeverity("LOW");
-                        setDateFrom("");
-                        setDateTo("");
-                      }}
-                      className="text-bone/40 hover:text-gold-deep cursor-pointer text-xs transition-colors"
-                    >
-                      {t("reports.clearFilters")}
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {headlineGroups && (
-                <>
-                  <div className="max-h-96 space-y-4 overflow-y-auto">
-                    {headlineGroups.map((group) => {
-                      const visible = group.headlines.filter(isHeadlineVisible);
-                      return (
-                      <div key={group.name}>
-                        <p className="text-gold-deep/70 text-xs font-semibold">
-                          {group.name}
-                          {group.failed && group.headlines.length === 0 && (
-                            <span className="text-bone/35 ms-2 font-normal">
-                              {t("reports.sourceUnavailable")}
-                            </span>
-                          )}
-                          {!group.failed &&
-                            group.headlines.length > 0 &&
-                            visible.length === 0 && (
-                              <span className="text-bone/35 ms-2 font-normal">
-                                {t("reports.hiddenByFilter")}
-                              </span>
-                            )}
-                        </p>
-                        <ul className="mt-1.5 space-y-1.5">
-                          {visible.map((headline) => {
-                            const checked = checkedHeadlines.get(headline.url);
-                            return (
-                              <li
-                                key={headline.url}
-                                className="flex items-start gap-2"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(checked)}
-                                  onChange={() =>
-                                    toggleHeadline(
-                                      group.defaultRegion,
-                                      headline,
-                                    )
-                                  }
-                                  className="mt-1 min-h-4 min-w-4 cursor-pointer"
-                                />
-                                <span className="text-bone/70 flex-1 text-xs leading-snug">
-                                  {headline.title}
-                                  {headline.matched && headline.matched.length > 0 && (
-                                    <span className="ms-1.5 inline-flex flex-wrap gap-1 align-middle">
-                                      {headline.matched.map((keyword) => (
-                                        <span
-                                          key={keyword}
-                                          className="border-gold/40 text-gold-deep rounded-sm border px-1 text-[10px]"
-                                        >
-                                          {keyword}
-                                        </span>
-                                      ))}
-                                      {headline.matchedIn === "article" && (
-                                        <span className="text-bone/45 text-[10px]">
-                                          {t("reports.keywords.inArticle")}
-                                        </span>
-                                      )}
-                                    </span>
-                                  )}
-                                </span>
-                                {checked && (
-                                  <select
-                                    value={checked.region}
-                                    onChange={(e) =>
-                                      setCheckedHeadlineRegion(
-                                        headline.url,
-                                        e.target.value as Region,
-                                      )
-                                    }
-                                    className="border-bone/12 bg-white text-gold-deep/70 shrink-0 cursor-pointer border px-1.5 py-0.5 text-[10px] outline-none"
-                                  >
-                                    {REGIONS.map((region) => (
-                                      <option key={region} value={region}>
-                                        {t(`reports.regions.${region}`)}
-                                      </option>
-                                    ))}
-                                  </select>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleUseOneHeadline(
-                                      group.defaultRegion,
-                                      headline,
-                                    )
-                                  }
-                                  disabled={isPullingHeadlines}
-                                  className="border-gold/30 text-gold-deep/80 hover:bg-gold hover:text-ink shrink-0 cursor-pointer border px-1.5 py-0.5 text-[10px] transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                                >
-                                  {pullingUrl === headline.url
-                                    ? t("reports.pulling")
-                                    : t("reports.useOne")}
-                                </button>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                      );
-                    })}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleUseSelectedHeadlines}
-                    disabled={checkedHeadlines.size === 0 || isPullingHeadlines}
-                    className="bg-gold text-ink hover:bg-gold-bright w-full cursor-pointer px-4 py-2 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {isPullingHeadlines
-                      ? t("reports.pulling")
-                      : t("reports.useSelected", {
-                          count: checkedHeadlines.size,
-                        })}
-                  </button>
-                </>
+                <HeadlineBrowser
+                  groups={headlineGroups}
+                  checked={checkedHeadlines}
+                  onToggle={toggleHeadline}
+                  onUseOne={handleUseOneHeadline}
+                  onUseSelected={handleUseSelectedHeadlines}
+                  pullingUrl={pullingUrl}
+                  isPulling={isPullingHeadlines}
+                />
               )}
             </div>
 
@@ -1034,7 +890,19 @@ export default function ReportConsole({
 
         {/* ---- draft review ------------------------------------------------ */}
         <Panel label={t("reports.review")}>
-          <div className="space-y-4 p-5">
+          <div id="report-review" className="scroll-mt-24 space-y-4 p-5">
+            {draftItems && editingDate && (
+              <p className="border-gold/50 text-gold-deep rounded-md border bg-[#fbf6e6] px-3 py-2 text-xs">
+                {t("reports.editingNotice", {
+                  date: formatDate(new Date(`${editingDate}T00:00:00Z`), locale, {
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                    timeZone: "UTC",
+                  }),
+                })}
+              </p>
+            )}
             {!draftItems && (
               <div className="space-y-3">
                 <p className="text-bone/50 text-sm">
@@ -1271,7 +1139,7 @@ export default function ReportConsole({
                           {item.url}
                         </p>
                       )}
-                      <EventFilingFields
+                      <EventEditor
                         item={item}
                         onChange={(patch) => updateDraftItem(i, patch)}
                       />
@@ -1300,7 +1168,10 @@ export default function ReportConsole({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setDraftItems(null)}
+                    onClick={() => {
+                      setDraftItems(null);
+                      setEditingDate(null);
+                    }}
                     className="border-bone/26 text-bone/70 hover:border-gold hover:text-gold-deep cursor-pointer border px-4 py-2 text-xs transition-colors"
                   >
                     {t("reports.discard")}
@@ -1327,13 +1198,27 @@ export default function ReportConsole({
 
       {/* ---- history ------------------------------------------------------ */}
       <Panel label={t("reports.history")}>
+        {reports.length > 0 && (
+          <div className="border-bone/10 border-b p-4">
+            <NewsFilters
+              value={historyFilters}
+              onChange={setHistoryFilters}
+              pins={historyPins(historyFilters, reports)}
+              summary={v("newsFilters.reports", { count: shownReports.length })}
+              wide
+            />
+          </div>
+        )}
         <ul className="divide-bone/6 divide-y">
           {reports.length === 0 && (
             <li className="text-bone/50 px-4 py-6 text-sm">
               {t("reports.historyEmpty")}
             </li>
           )}
-          {reports.map((report) => (
+          {reports.length > 0 && shownReports.length === 0 && (
+            <li className="text-bone/50 px-4 py-6 text-sm">{v("newsFilters.noReports")}</li>
+          )}
+          {shownReports.map(({ report, items: matched }) => (
             <li
               key={report.id}
               className="flex flex-wrap items-center gap-3 px-4 py-3"
@@ -1362,6 +1247,25 @@ export default function ReportConsole({
                   {report.createdByName}
                 </span>
               )}
+              <div className="w-full">
+                <ReportTags items={matched} />
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryMapId(historyMapId === report.id ? null : report.id)}
+                aria-expanded={historyMapId === report.id}
+                className="border-bone/20 text-bone/70 hover:border-gold hover:text-gold-deep flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors"
+              >
+                {historyMapId === report.id ? v("newsFilters.hideMap") : v("newsFilters.onMap")}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleEdit(report)}
+                disabled={isPending}
+                className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors disabled:opacity-40"
+              >
+                {t("reports.editReport")}
+              </button>
               <a
                 href={`/api/admin/reports/${report.id}/pdf`}
                 className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors"
@@ -1393,6 +1297,11 @@ export default function ReportConsole({
                 {t("common.delete")}
               </button>
 
+              {historyMapId === report.id && (
+                <div className="w-full">
+                  <ReportEventMap items={matched} compact />
+                </div>
+              )}
               {emailOpenId === report.id && (
                 <div className="w-full">
                   <EmailReportForm
@@ -1577,193 +1486,6 @@ function KeywordInput({
           className="text-bone min-w-[8rem] flex-1 bg-transparent py-1 text-xs outline-none"
         />
       </div>
-    </div>
-  );
-}
-
-const filingInput =
-  "border-bone/16 bg-white text-bone focus:border-gold min-h-11 w-full border px-3 text-xs outline-none transition-colors";
-
-/**
- * Where an event is filed: its report section, what kind of event it was,
- * where it happened, and its line for the Kurdistan short summaries. The
- * weekly, monthly and six-week reports and every event map are built from
- * these fields, so the section is required and the rest are filled in as far
- * as the source allows.
- */
-function EventFilingFields({
-  item,
-  onChange,
-}: {
-  item: ReportNewsItem;
-  onChange: (patch: Partial<ReportNewsItem>) => void;
-}) {
-  const t = useTranslations("admin.reports");
-  const v = useTranslations("reportVocab");
-  const coord = (value: number | null | undefined) =>
-    value == null ? "" : String(value);
-  const parseCoord = (raw: string) => {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    const value = Number(trimmed);
-    return Number.isFinite(value) ? value : null;
-  };
-
-  return (
-    <div className="border-bone/10 space-y-2 border-t pt-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-bone/50 text-[11px]">{t("filing.autoFillHint")}</span>
-        <button
-          type="button"
-          onClick={() => {
-            const { region, ...filing } = autoFile(item.title, item.body);
-            onChange({ ...filing, ...(region ? { region } : {}) });
-          }}
-          className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink min-h-9 shrink-0 cursor-pointer border px-3 text-[11px] transition-colors"
-        >
-          {t("filing.autoFill")}
-        </button>
-      </div>
-      <div className="grid gap-2 sm:grid-cols-3">
-        <label className="block">
-          <span className="text-bone/60 mb-1 block text-[11px]">
-            {t("filing.category")} *
-          </span>
-          <select
-            value={item.category ?? ""}
-            onChange={(e) =>
-              onChange({ category: (e.target.value || null) as ReportCategory | null })
-            }
-            className={`${filingInput} cursor-pointer ${item.category ? "" : "border-status-elevated/60"}`}
-          >
-            <option value="">{t("filing.choose")}</option>
-            {REPORT_CATEGORIES.map((category) => (
-              <option key={category} value={category}>
-                {v(`categories.${category}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-bone/60 mb-1 block text-[11px]">
-            {t("filing.classification")}
-          </span>
-          <select
-            value={item.classification ?? ""}
-            onChange={(e) =>
-              onChange({
-                classification: (e.target.value || null) as EventClassification | null,
-              })
-            }
-            className={`${filingInput} cursor-pointer`}
-          >
-            <option value="">{t("filing.none")}</option>
-            {EVENT_CLASSIFICATIONS.map((kind) => (
-              <option key={kind} value={kind}>
-                {v(`classifications.${kind}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-bone/60 mb-1 block text-[11px]">
-            {t("filing.severity")}
-          </span>
-          <select
-            value={item.severity ?? ""}
-            onChange={(e) =>
-              onChange({ severity: (e.target.value || null) as EventSeverity | null })
-            }
-            className={`${filingInput} cursor-pointer`}
-          >
-            <option value="">{t("filing.none")}</option>
-            {EVENT_SEVERITIES.map((level) => (
-              <option key={level} value={level}>
-                {v(`severities.${level}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      <div className="grid gap-2 sm:grid-cols-3">
-        <label className="block">
-          <span className="text-bone/60 mb-1 block text-[11px]">
-            {t("filing.governorate")}
-          </span>
-          <select
-            value={item.governorate ?? ""}
-            onChange={(e) =>
-              onChange({ governorate: (e.target.value || null) as GovernorateKey | null })
-            }
-            className={`${filingInput} cursor-pointer`}
-          >
-            <option value="">{t("filing.none")}</option>
-            {GOVERNORATES.map(({ key }) => (
-              <option key={key} value={key}>
-                {v(`governorates.${key}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-bone/60 mb-1 block text-[11px]">{t("filing.district")}</span>
-          <input
-            value={item.district ?? ""}
-            onChange={(e) => onChange({ district: e.target.value || null })}
-            className={filingInput}
-          />
-        </label>
-        <label className="block">
-          <span className="text-bone/60 mb-1 block text-[11px]">{t("filing.area")}</span>
-          <input
-            value={item.area ?? ""}
-            onChange={(e) => onChange({ area: e.target.value || null })}
-            className={filingInput}
-          />
-        </label>
-      </div>
-
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-bone/60 mb-1 block text-[11px]">{t("filing.latitude")}</span>
-          <input
-            dir="ltr"
-            inputMode="decimal"
-            placeholder="35.47"
-            value={coord(item.latitude)}
-            onChange={(e) => onChange({ latitude: parseCoord(e.target.value) })}
-            className={`${filingInput} text-start`}
-          />
-        </label>
-        <label className="block">
-          <span className="text-bone/60 mb-1 block text-[11px]">{t("filing.longitude")}</span>
-          <input
-            dir="ltr"
-            inputMode="decimal"
-            placeholder="44.39"
-            value={coord(item.longitude)}
-            onChange={(e) => onChange({ longitude: parseCoord(e.target.value) })}
-            className={`${filingInput} text-start`}
-          />
-        </label>
-      </div>
-      <p className="text-bone/45 text-[11px] leading-relaxed">{t("filing.pinHint")}</p>
-
-      {item.region === "KURDISTAN" && (
-        <label className="block">
-          <span className="text-bone/60 mb-1 block text-[11px]">
-            {t("filing.shortSummary")}
-          </span>
-          <textarea
-            value={item.shortSummary ?? ""}
-            onChange={(e) => onChange({ shortSummary: e.target.value || null })}
-            rows={2}
-            placeholder={t("filing.shortSummaryHint")}
-            className="border-bone/16 bg-white text-bone focus:border-gold w-full resize-y border px-3 py-2 text-xs leading-relaxed outline-none transition-colors"
-          />
-        </label>
-      )}
     </div>
   );
 }
