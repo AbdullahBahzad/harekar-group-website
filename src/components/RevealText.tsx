@@ -1,7 +1,6 @@
 "use client";
 
 import { motion, useReducedMotion, type Variants } from "framer-motion";
-import { cn } from "@/lib/utils";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 
@@ -11,7 +10,8 @@ const ease = [0.22, 1, 0.36, 1] as const;
  *
  * Words, never letters: Arabic and Kurdish letters join within a word, so
  * splitting any finer would break the script apart. `highlight` is appended
- * in the brand's text gold, for headlines that end on an accent.
+ * in the same colour as the rest: every title on the site is one colour
+ * (client request, 28 Nov 2026).
  *
  * As with `Reveal`, reduced motion keeps the same markup and only drops the
  * timing, so server and client always render the same starting state.
@@ -49,8 +49,8 @@ export default function RevealText({
   };
 
   const words = [
-    ...text.split(/\s+/).filter(Boolean).map((w) => ({ w, accent: false })),
-    ...(highlight ?? "").split(/\s+/).filter(Boolean).map((w) => ({ w, accent: true })),
+    ...text.split(/\s+/).filter(Boolean),
+    ...(highlight ?? "").split(/\s+/).filter(Boolean),
   ];
 
   return (
@@ -61,7 +61,7 @@ export default function RevealText({
       viewport={{ once: true, margin: "-60px" }}
       variants={container}
     >
-      {words.map(({ w, accent }, i) => (
+      {words.map((w, i) => (
         <span key={i}>
           {/*
            * The clip box is padded and pulled back by the same amount so
@@ -70,7 +70,7 @@ export default function RevealText({
            */}
           <span className="-my-[0.15em] inline-block overflow-hidden py-[0.15em] align-bottom">
             <motion.span
-              className={cn("inline-block", accent && "text-gold-deep")}
+              className="inline-block"
               variants={word}
             >
               {w}

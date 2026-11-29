@@ -45,7 +45,7 @@ function ServiceCard({
           )}
         </span>
         <span className="text-gold-deep mt-4 block text-sm font-bold">{groupLabel}</span>
-        <span className="font-display text-bone group-hover:text-gold-deep mt-1 line-clamp-2 text-lg leading-snug font-bold transition-colors">
+        <span className="font-display text-bone mt-1 line-clamp-2 text-lg leading-snug font-bold transition-colors">
           {service.title}
         </span>
         {/* `line-clamp` needs its own display; a `block` here would cancel it. */}

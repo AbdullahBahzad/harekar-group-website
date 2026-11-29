@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { formatDate } from "@/lib/admin-format";
 import Panel from "@/components/admin/Panel";
 import EventEditor from "@/components/admin/EventEditor";
+import ReportExport from "@/components/admin/ReportExport";
 import HeadlineBrowser from "@/components/admin/HeadlineBrowser";
 import dynamic from "next/dynamic";
 import { NO_NEWS_FILTERS, NewsFilters, filtersActive, type NewsFilterState } from "@/components/news/NewsFilters";
@@ -91,6 +92,7 @@ export default function ReportConsole({
   // A page loaded before the deploy that added keyword fetching renders this
   // component without the prop; an empty setup keeps it working until reload.
   watchlist = EMPTY_WATCHLIST,
+  clients = [],
 }: {
   reports: ConsoleReport[];
   canGenerate: boolean;
@@ -98,6 +100,8 @@ export default function ReportConsole({
   watchlist?: NewsWatchlistSettings;
   /** The built-in eleven plus whatever an operator has added — see `report-sources-db.ts`. */
   sources: CombinedSource[];
+  /** Report clients, for the client-logo option on PDF downloads. */
+  clients?: { id: string; name: string; hasLogo: boolean }[];
 }) {
   const t = useTranslations("admin");
   const v = useTranslations("reportVocab");
@@ -115,6 +119,9 @@ export default function ReportConsole({
   const [editingDate, setEditingDate] = useState<string | null>(null);
   const [historyFilters, setHistoryFilters] = useState<NewsFilterState>(NO_NEWS_FILTERS);
   const [historyMapId, setHistoryMapId] = useState<string | null>(null);
+  /** The client whose logo goes on downloaded PDFs; "" for none. */
+  const [pdfClient, setPdfClient] = useState("");
+  const clientQuery = pdfClient ? `client=${encodeURIComponent(pdfClient)}` : "";
   const [isPending, startTransition] = useTransition();
 
   // Kept separate from `isPending` above: fetching or pulling headlines
@@ -1207,6 +1214,25 @@ export default function ReportConsole({
               summary={v("newsFilters.reports", { count: shownReports.length })}
               wide
             />
+            {clients.length > 0 && (
+              <label className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-bone/60">{t("reports.clients.logoOnPdf")}</span>
+                <select
+                  value={pdfClient}
+                  onChange={(e) => setPdfClient(e.target.value)}
+                  className="border-bone/16 text-bone focus:border-gold min-h-9 cursor-pointer rounded-md border bg-white px-2 text-xs outline-none"
+                >
+                  <option value="">{t("reports.clients.noClientLogo")}</option>
+                  {clients
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            <ReportExport clientId={pdfClient} />
           </div>
         )}
         <ul className="divide-bone/6 divide-y">
@@ -1267,16 +1293,22 @@ export default function ReportConsole({
                 {t("reports.editReport")}
               </button>
               <a
-                href={`/api/admin/reports/${report.id}/pdf`}
+                href={`/api/admin/reports/${report.id}/pdf${clientQuery ? `?${clientQuery}` : ""}`}
                 className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors"
               >
                 {t("reports.downloadWithSources")}
               </a>
               <a
-                href={`/api/admin/reports/${report.id}/pdf?sources=0`}
+                href={`/api/admin/reports/${report.id}/pdf?sources=0${clientQuery ? `&${clientQuery}` : ""}`}
                 className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors"
               >
                 {t("reports.downloadWithoutSources")}
+              </a>
+              <a
+                href={`/api/admin/reports/${report.id}/pdf?style=short${clientQuery ? `&${clientQuery}` : ""}`}
+                className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors"
+              >
+                {t("reports.shortSummariesPdf")}
               </a>
               <button
                 type="button"

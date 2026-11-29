@@ -4,6 +4,7 @@ import ReportConsole from "@/components/admin/ReportConsole";
 import { getRecentReports } from "@/lib/dashboard-reports";
 import { listCombinedSources } from "@/lib/report-sources-db";
 import { prisma } from "@/lib/prisma";
+import ReportClientsPanel from "@/components/admin/ReportClientsPanel";
 
 export default async function SourcesStation({
   params,
@@ -29,6 +30,30 @@ export default async function SourcesStation({
     searchArticles: saved?.searchArticles ?? false,
   };
 
+  // Report clients — a table that does not exist until its migration runs,
+  // so a missing table reads as none rather than breaking the station.
+  const clients = await prisma.reportClient
+    .findMany({
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        logoType: true,
+        emergencyNumbers: true,
+        aorName: true,
+        aorGovernorates: true,
+        updatedAt: true,
+      },
+    })
+    .then((rows) =>
+      rows.map(({ logoType, updatedAt, ...row }) => ({
+        ...row,
+        hasLogo: Boolean(logoType),
+        updatedAt: updatedAt.toISOString(),
+      })),
+    )
+    .catch(() => []);
+
   return (
     <>
       <header className="mb-6">
@@ -45,7 +70,11 @@ export default async function SourcesStation({
         canGenerate={!preview}
         sources={sources}
         watchlist={watchlist}
+        clients={clients.map(({ id, name, hasLogo }) => ({ id, name, hasLogo }))}
       />
+      <div className="mt-6">
+        <ReportClientsPanel clients={clients} />
+      </div>
     </>
   );
 }

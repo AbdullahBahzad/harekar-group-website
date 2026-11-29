@@ -1413,7 +1413,59 @@
         "addedByHandHint": "Details marked with a dot were entered manually."
       },
       "editReport": "Edit",
-      "editingNotice": "Editing the saved report of {date}. Saving replaces it."
+      "editingNotice": "Editing the saved report of {date}. Saving replaces it.",
+      "clients": {
+        "title": "Report clients",
+        "intro": "Each client's logo, emergency numbers and area of responsibility (AOR). Add a client once, then pick it when downloading a report.",
+        "add": "Add client",
+        "empty": "No clients yet.",
+        "noLogo": "No logo",
+        "emergencyShort": "Emergency",
+        "aorShort": "AOR",
+        "edit": "Edit",
+        "delete": "Delete",
+        "deleteConfirm": "Delete the client \"{name}\"? Reports already downloaded are not affected.",
+        "name": "Client name",
+        "emergency": "Client emergency numbers",
+        "aorName": "Area (AOR) name",
+        "logo": "Logo",
+        "logoHint": "PNG or JPEG, up to 2MB.",
+        "removeLogo": "Remove logo",
+        "aorGovernorates": "Governorates in the area (AOR)",
+        "save": "Save client",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "logoOnPdf": "Client (logo, area, emergency numbers):",
+        "noClientLogo": "No client",
+        "errors": {
+          "name": "Enter the client's name.",
+          "duplicate": "A client with this name already exists.",
+          "logoType": "The logo must be a PNG or JPEG image.",
+          "logoSize": "The logo is larger than 2MB.",
+          "failed": "Could not save. Please try again."
+        },
+        "import": "Add the customer logos from the website",
+        "importing": "Adding…",
+        "imported": "{count, plural, =0 {No new clients — all are already here.} one {Added # client with sample details. Edit each one to put in its real numbers and area.} other {Added # clients with sample details. Edit each one to put in its real numbers and area.}}"
+      },
+      "export": {
+        "title": "Export",
+        "intro": "Download a weekly, monthly, yearly or custom-dates report, made automatically from the Daily Security Reports saved in that period. The client chosen above adds their logo, area and emergency numbers.",
+        "kinds": {
+          "WEEKLY": "Week (Sat–Fri)",
+          "MONTHLY": "Month",
+          "YEARLY": "Year",
+          "CUSTOM": "Custom dates"
+        },
+        "anyDay": "Any day in the period",
+        "from": "From",
+        "to": "To",
+        "withSources": "With sources",
+        "download": "Download PDF",
+        "badDates": "Choose valid dates (at most about a year apart).",
+        "dailyOnly": "Export uses Daily Security Reports only. Short Summaries are never included."
+      },
+      "shortSummariesPdf": "Short Summaries PDF"
     },
     "emailing": {
       "title": "Client emailing",
@@ -1862,6 +1914,11 @@
       "onMap": "on map",
       "viewOnMap": "View on map",
       "hideMap": "Hide map"
+    },
+    "reportRegions": {
+      "KURDISTAN_REGION": "Kurdistan Region of Iraq",
+      "IRAQ_NORTH": "Iraq North",
+      "IRAQ_WIDE": "Iraq Wide"
     }
   }
 }

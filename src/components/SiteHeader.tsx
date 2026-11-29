@@ -160,7 +160,7 @@ export default function SiteHeader() {
           {/* Brand. */}
           <Link
             href="/"
-            className="focus-visible:ring-gold/60 flex shrink-0 cursor-pointer items-center gap-3 rounded-full outline-none focus-visible:ring-2"
+            className="focus-visible:ring-gold/60 flex shrink-0 cursor-pointer items-center gap-3 rounded-full outline-none focus-visible:ring-2 2xl:-translate-x-10 rtl:2xl:translate-x-10"
             aria-label={tBrand("name")}
           >
             <Image

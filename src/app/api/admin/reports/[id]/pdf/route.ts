@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { renderSavedReportPdf, wantsSources } from "@/lib/pdf/saved-report";
+import { renderShortSummariesPdf } from "@/lib/pdf/extra-reports";
 
 /**
  * Renders a saved Daily Security Report as the branded PDF, on demand.
@@ -29,10 +30,16 @@ export async function GET(
 
   const { id } = await params;
 
-  let rendered: Awaited<ReturnType<typeof renderSavedReportPdf>>;
+  const search = new URL(request.url).searchParams;
+  let rendered: { filename: string; pdf: Buffer } | null;
   try {
-    rendered = await renderSavedReportPdf(id, {
+    // `style=short`: the same day as Short Summaries of Major Events — always
+    // without sources, as the client asked.
+    rendered = search.get("style") === "short"
+      ? await renderShortSummariesPdf(id, search.get("client"))
+      : await renderSavedReportPdf(id, {
       withSources: wantsSources(request),
+      clientId: new URL(request.url).searchParams.get("client"),
     });
   } catch (error) {
     console.error("Failed to render report PDF", error);

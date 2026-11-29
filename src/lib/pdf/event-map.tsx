@@ -38,10 +38,10 @@ const PIN = 13;
 /** The smallest span the map zooms to, in degrees of latitude — about 280km. */
 const MIN_SPAN_LAT = 2.5;
 
-type Bounds = { minLon: number; maxLon: number; minLat: number; maxLat: number };
+export type Bounds = { minLon: number; maxLon: number; minLat: number; maxLat: number };
 
 /** Fits the pins, padded, at the map's aspect ratio, clamped to Iraq. */
-function fitBounds(points: { lat: number; lng: number }[], width: number, height: number): Bounds {
+export function fitBounds(points: { lat: number; lng: number }[], width: number, height: number): Bounds {
   const lats = points.map((p) => p.lat);
   const lngs = points.map((p) => p.lng);
   const midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
@@ -78,7 +78,7 @@ function fitBounds(points: { lat: number; lng: number }[], width: number, height
   };
 }
 
-function projector(b: Bounds, height: number) {
+export function projector(b: Bounds, height: number) {
   const k = Math.cos((((b.minLat + b.maxLat) / 2) * Math.PI) / 180);
   const scale = height / (b.maxLat - b.minLat);
   return (lng: number, lat: number) => ({

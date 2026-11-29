@@ -428,8 +428,7 @@ function PdfLinks({ reportId }: { reportId: string }) {
  */
 function ReportBody({ items }: { items: ReportNewsItem[] }) {
   const v = useTranslations("reportVocab");
-  const { sections, numbered } = orderReportEvents(items);
-  const kurdistan = numbered.filter(({ item }) => item.region === "KURDISTAN");
+  const { sections } = orderReportEvents(items);
 
   // Every place the story names, in the reader's language: "Ramadi, Anbar / Tarmiyah, Baghdad".
   const place = (item: ReportNewsItem) => {
@@ -445,33 +444,11 @@ function ReportBody({ items }: { items: ReportNewsItem[] }) {
 
   return (
     <>
-      {kurdistan.length > 0 && (
-        <>
+      {/* The report's three region sections — see `orderReportEvents`. */}
+      {sections.map(({ region, events }) => (
+        <section key={region}>
           <h3 className="text-gold-deep/85 mt-7 text-xs font-medium tracking-[0.16em] uppercase">
-            {v("shortSummaries")}
-          </h3>
-          <ul className="mt-3 space-y-2">
-            {kurdistan.map(({ item, number }) => (
-              <li key={number} className="flex gap-3 text-sm leading-relaxed">
-                <span aria-hidden className="bg-gold/60 mt-2 size-1.5 shrink-0 rounded-full" />
-                <p className="text-bone/75">{item.shortSummary?.trim() || item.title}</p>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      {sections.map(({ category, events }) => (
-        <section key={category ?? "general"}>
-          <h3 className="mt-7 flex items-center gap-2 text-xs font-medium tracking-[0.16em] uppercase">
-            <span
-              aria-hidden
-              className="inline-block size-2.5 rounded-full"
-              style={{ background: categoryColor(category) }}
-            />
-            <span className="text-gold-deep/85">
-              {category ? v(`categories.${category}`) : v("uncategorised")}
-            </span>
+            {v(`reportRegions.${region}`)}
           </h3>
           <ul className="mt-3 space-y-4">
             {events.map(({ item, number }) => {

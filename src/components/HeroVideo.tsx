@@ -121,8 +121,13 @@ export default function HeroVideo({
        * above the text; the bottom padding is what is left of the video below
        * the services link.
        */}
-      <div className="mx-auto w-full max-w-360 px-4 pt-36 pb-14 sm:px-6 sm:pt-52 sm:pb-16 lg:px-10">
-        <div className="max-w-2xl">
+      {/*
+       * Lined up with the header logo (both 24px in from the container), and
+       * on wide screens both sit 40px further toward the edge, together —
+       * the client's request of 28 Nov 2026. Phones keep their 16px gutter.
+       */}
+      <div className="mx-auto w-full max-w-360 px-4 pt-36 pb-14 sm:px-6 sm:pt-52 sm:pb-16 lg:ps-6 lg:pe-10">
+        <div className="max-w-2xl 2xl:-translate-x-10 rtl:2xl:translate-x-10">
           <motion.p
             className="text-gold-deep flex items-center gap-3 text-sm font-bold tracking-wide sm:text-base"
             {...rise(0.1)}

@@ -14,7 +14,7 @@ import { REPORT_WITH_EVENTS, reportContentOf } from "@/lib/report-load";
  */
 export async function renderSavedReportPdf(
   id: string,
-  { withSources }: { withSources: boolean },
+  { withSources, clientId }: { withSources: boolean; clientId?: string | null },
 ): Promise<{ dateLabel: string; filename: string; pdf: Buffer } | null> {
   const report = await prisma.dailyReport.findUnique({
     where: { id },
@@ -23,6 +23,13 @@ export async function renderSavedReportPdf(
   if (!report) return null;
 
   const content = reportContentOf(report);
+  // A client's logo for the cover; an unknown id or a client without a logo
+  // simply prints none.
+  const client = clientId
+    ? await prisma.reportClient
+        .findUnique({ where: { id: clientId }, select: { logoData: true } })
+        .catch(() => null)
+    : null;
   const dateLabel = report.date.toISOString().slice(0, 10);
 
   const pdf = Buffer.from(
@@ -37,6 +44,7 @@ export async function renderSavedReportPdf(
       items: content.items,
       governorates: content.governorates ?? [],
       withSources,
+      clientLogo: client?.logoData ? Buffer.from(client.logoData) : null,
     }),
   );
 

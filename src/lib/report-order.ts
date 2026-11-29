@@ -1,22 +1,36 @@
 import {
-  REPORT_CATEGORIES,
-  type ReportCategory,
+  GOVERNORATE_REPORT_REGION,
+  REPORT_REGIONS,
   type ReportNewsItem,
+  type ReportRegion,
 } from "@/lib/report-shape";
+import { placesOf } from "@/lib/report-geo";
 
 /**
  * The order a report's events are printed in, and their numbers.
  *
- * The five sections in the spec's order, Kurdistan events first within each,
- * then anything filed before sections existed. Numbers run 1, 2, 3… down that
- * printed order, and the PDF, the portal and every event map all number from
- * here, so "event 4" means the same event everywhere.
+ * Three sections only — Kurdistan Region of Iraq, Iraq North, Iraq Wide — each
+ * story under the region of the first place it names, in the analyst's own
+ * order within each; a region with no stories is left out. Numbers run 1, 2,
+ * 3… down that printed order, and the PDF, the portal and every event map all
+ * number from here, so "event 4" means the same event everywhere.
  *
  * Client-safe: no server imports.
  */
 
 export type NumberedEvent = { number: number; item: ReportNewsItem };
-export type ReportSection = { category: ReportCategory | null; events: NumberedEvent[] };
+export type ReportSection = { region: ReportRegion; events: NumberedEvent[] };
+
+/**
+ * Which of the three sections a story belongs in. Its first place decides;
+ * a story with no place goes under Iraq Wide — unless it was scoped to
+ * Kurdistan, which is itself a place.
+ */
+export function reportRegionOf(item: ReportNewsItem): ReportRegion {
+  const governorate = placesOf(item).find((place) => place.governorate)?.governorate;
+  if (governorate) return GOVERNORATE_REPORT_REGION[governorate] ?? "IRAQ_WIDE";
+  return item.region === "KURDISTAN" ? "KURDISTAN_REGION" : "IRAQ_WIDE";
+}
 
 export function orderReportEvents(items: ReportNewsItem[]): {
   sections: ReportSection[];
@@ -24,19 +38,13 @@ export function orderReportEvents(items: ReportNewsItem[]): {
   numbered: NumberedEvent[];
 } {
   let next = 1;
-  const sections = ([...REPORT_CATEGORIES, null] as (ReportCategory | null)[])
-    .map((category) => ({
-      category,
-      items: items
-        .filter((item) => (item.category ?? null) === category)
-        // Stable: within each region the analyst's own order is kept.
-        .sort(
-          (a, b) => Number(b.region === "KURDISTAN") - Number(a.region === "KURDISTAN"),
-        ),
-    }))
+  const sections = REPORT_REGIONS.map((region) => ({
+    region,
+    items: items.filter((item) => reportRegionOf(item) === region),
+  }))
     .filter((section) => section.items.length > 0)
-    .map(({ category, items: sectionItems }) => ({
-      category,
+    .map(({ region, items: sectionItems }) => ({
+      region,
       events: sectionItems.map((item) => ({ number: next++, item })),
     }));
 

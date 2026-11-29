@@ -51,6 +51,8 @@ export type RenderReportPdfInput = {
   governorates: GovernorateRiskEntry[];
   /** Print each event's source link (the "with sources" version). */
   withSources: boolean;
+  /** A client's logo for the cover (PNG or JPEG bytes), when one was picked. */
+  clientLogo?: Buffer | null;
 };
 
 /** `17 August 2026`, matching the template's own date format. */
@@ -62,6 +64,14 @@ function formatCoverDate(date: Date): string {
     timeZone: "UTC",
   });
 }
+
+/** Harekar's logo and the cover photo, for any report document. */
+export async function readReportAssets(): Promise<{ logo: Buffer; coverPhoto: Buffer }> {
+  const [logo, coverPhoto] = await Promise.all([readFile(LOGO_PATH), readFile(COVER_PHOTO_PATH)]);
+  return { logo, coverPhoto };
+}
+
+export { formatCoverDate };
 
 export async function renderReportPdf(
   report: RenderReportPdfInput,
@@ -86,6 +96,7 @@ export async function renderReportPdf(
       withSources: report.withSources,
       logo,
       coverPhoto,
+      clientLogo: report.clientLogo ?? null,
     }),
   );
 }

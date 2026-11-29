@@ -891,3 +891,23 @@ model SiteMedia {
   /// Doubles as the cache-busting version in the public media URL.
   updatedAt DateTime @updatedAt
 }
+
+/// A client that reports are made for (Toyota, Gazprom, ...): its logo for the
+/// report cover, its own emergency numbers, and its area of responsibility
+/// (AOR). Uploaded once, then picked when a report is made or exported.
+/// Separate from `Client`, which is the public website's logo wall.
+model ReportClient {
+  id               String   @id @default(cuid())
+  name             String   @unique
+  /// PNG or JPEG only — the PDF renderer reads nothing else.
+  logoData         Bytes?
+  logoType         String?
+  /// As printed on the report, e.g. "07501234567 – 07507654321".
+  emergencyNumbers String?
+  /// The AOR's name as printed, e.g. "Garmian AOR".
+  aorName          String?
+  /// `GovernorateKey`s the AOR covers, for its map.
+  aorGovernorates  String[] @default([])
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}

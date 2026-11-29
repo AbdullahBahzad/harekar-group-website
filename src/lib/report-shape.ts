@@ -176,6 +176,26 @@ export const GOVERNORATES = [
 ] as const satisfies { key: string; group: RegionGroup }[];
 export type GovernorateKey = (typeof GOVERNORATES)[number]["key"];
 
+/**
+ * The only section titles in the Daily Security Report and the Short
+ * Summaries (client request, 28 Nov 2026): every story goes under the region
+ * its place is in. Kurdistan Region and Iraq North are listed below; every
+ * other governorate, and a story with no place, is Iraq Wide.
+ */
+export const REPORT_REGIONS = ["KURDISTAN_REGION", "IRAQ_NORTH", "IRAQ_WIDE"] as const;
+export type ReportRegion = (typeof REPORT_REGIONS)[number];
+
+export const GOVERNORATE_REPORT_REGION: Partial<Record<GovernorateKey, ReportRegion>> = {
+  ERBIL: "KURDISTAN_REGION",
+  SULAYMANIYAH: "KURDISTAN_REGION",
+  DUHOK: "KURDISTAN_REGION",
+  HALABJA: "KURDISTAN_REGION",
+  NINAWA: "IRAQ_NORTH",
+  KIRKUK: "IRAQ_NORTH",
+  SALAH_AL_DIN: "IRAQ_NORTH",
+  DIYALA: "IRAQ_NORTH",
+};
+
 /** One row of the governorate risk matrix. */
 export type GovernorateRiskEntry = {
   governorate: GovernorateKey;

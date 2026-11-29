@@ -3,14 +3,7 @@ import { Document, Image, Link, Page, StyleSheet, Text, View } from "@react-pdf/
 import { ACRONYM_COLUMNS } from "./acronyms";
 import { EventMap } from "./event-map";
 import { orderReportEvents } from "@/lib/report-order";
-import {
-  CATEGORY_HEADING,
-  CLASSIFICATION_LABEL,
-  GOVERNORATE_LABEL,
-  SEVERITY_LABEL,
-  UNCATEGORISED_HEADING,
-  locationLine,
-} from "./report-labels";
+import { GOVERNORATE_LABEL, REPORT_REGION_HEADING } from "./report-labels";
 import {
   GOVERNORATES,
   REGION_GROUPS,
@@ -61,6 +54,8 @@ export type ReportPdfProps = {
   /** Raw image bytes, read from disk by the caller — see `render-report-pdf.ts`. */
   logo: Buffer;
   coverPhoto: Buffer;
+  /** A client's logo for the cover, when the download asked for one. */
+  clientLogo?: Buffer | null;
 };
 
 /* ---- the template's palette (from the sample PDFs) ------------------------ */
@@ -113,6 +108,17 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   logoImage: { width: 176, height: 68, objectFit: "contain" },
+  /* The client's logo, top right of the cover, level with Harekar's card. */
+  clientLogoBox: {
+    position: "absolute",
+    left: 430,
+    top: 10,
+    width: 140,
+    height: 70,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  clientLogoImage: { maxWidth: 140, maxHeight: 70, objectFit: "contain" },
   titleBlock: { position: "absolute", left: 37, top: 92, width: 270 },
   coverTitle: { fontSize: 13, lineHeight: 1.3 },
   postureBlock: { position: "absolute", left: 28, top: 158, width: 280 },
@@ -213,18 +219,6 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/**
- * An event's line in "Short Summaries of Major Events in Kurdistan": the
- * analyst's own short summary when written, otherwise the write-up's first
- * two sentences.
- */
-function shortSummaryOf(item: ReportNewsItem): string {
-  const own = item.shortSummary?.trim();
-  if (own) return own;
-  const sentences = item.body.match(/[^.!?]+[.!?]+(\s|$)/g);
-  return sentences ? sentences.slice(0, 2).join("").trim() : item.body.trim();
-}
-
 function Contact() {
   return (
     <View style={styles.contact} wrap={false}>
@@ -254,11 +248,11 @@ export function ReportDocument({
   withSources,
   logo,
   coverPhoto,
+  clientLogo,
 }: ReportPdfProps) {
   // Sections, printed order and numbering are shared with the portal and the
   // event map — see `orderReportEvents`.
   const { sections, numbered } = orderReportEvents(items);
-  const kurdistanSummaries = numbered.filter(({ item }) => item.region === "KURDISTAN");
   const hasMap = numbered.some(({ item }) => item.governorate || item.latitude != null);
 
   const governorateByGroup = REGION_GROUPS.map((group) => ({
@@ -280,6 +274,13 @@ export function ReportDocument({
           {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>; it has no alt prop */}
           <Image src={logo} style={styles.logoImage} />
         </View>
+
+        {clientLogo && (
+          <View style={styles.clientLogoBox}>
+            {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>; it has no alt prop */}
+            <Image src={clientLogo} style={styles.clientLogoImage} />
+          </View>
+        )}
 
         <View style={styles.titleBlock}>
           <Text style={styles.coverTitle}>Daily Security Report Update - Kurdistan</Text>
@@ -348,70 +349,41 @@ export function ReportDocument({
       {/* ---- the report table ----------------------------------------------- */}
       <Page size="A4" style={styles.body}>
         <View style={styles.table}>
-          <HeadRow>Kurdistan Region of Iraq</HeadRow>
           <Row label="Date:">
             <Text style={styles.dateText}>{dayLabel(date)}</Text>
           </Row>
 
           {executiveSummary?.trim() && (
-            <>
-              <HeadRow>Executive Summary</HeadRow>
-              <Row label="">
-                {executiveSummary
-                  .trim()
-                  .split(/\n\s*\n/)
-                  .map((paragraph, i) => (
-                    <Text key={i} style={styles.summaryText}>
-                      {paragraph.trim()}
-                    </Text>
-                  ))}
-              </Row>
-            </>
+            <Row label="Summary:">
+              {executiveSummary
+                .trim()
+                .split(/\n\s*\n/)
+                .map((paragraph, i) => (
+                  <Text key={i} style={styles.summaryText}>
+                    {paragraph.trim()}
+                  </Text>
+                ))}
+            </Row>
           )}
 
-          {kurdistanSummaries.length > 0 && (
-            <>
-              <HeadRow>Short Summaries of Major Events in Kurdistan</HeadRow>
-              <Row label="Title:">
-                {kurdistanSummaries.map(({ item, number }) => (
-                  <View key={number} style={styles.bulletRow} wrap={false}>
-                    <Text style={styles.bullet}>•</Text>
-                    <Text style={styles.bulletText}>{shortSummaryOf(item)}</Text>
+          {/* Only the three region titles, as the client asked (28 Nov 2026). */}
+          {sections.map(({ region, events }, s) => (
+            <View key={region}>
+              <HeadRow>{REPORT_REGION_HEADING[region]}</HeadRow>
+              <Row label={s === 0 ? "Title:" : ""}>
+                {events.map(({ item, number }) => (
+                  <View key={number} style={styles.item} wrap={false}>
+                    <Text style={styles.itemTitle}>
+                      {number}. {item.title}
+                    </Text>
+                    <Text style={styles.itemBody}>{item.body}</Text>
+                    {withSources && item.url && (
+                      <Link src={item.url} style={styles.itemUrl}>
+                        {item.url}
+                      </Link>
+                    )}
                   </View>
                 ))}
-              </Row>
-            </>
-          )}
-
-          {sections.map(({ category, events }) => (
-            <View key={category ?? "general"}>
-              <HeadRow>{category ? CATEGORY_HEADING[category] : UNCATEGORISED_HEADING}</HeadRow>
-              <Row label="Title:">
-                {events.map(({ item, number }) => {
-                  const place = locationLine(item);
-                  const kind = [
-                    item.severity ? `${SEVERITY_LABEL[item.severity]} severity` : null,
-                    item.classification ? CLASSIFICATION_LABEL[item.classification] : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
-                  return (
-                    <View key={number} style={styles.item} wrap={false}>
-                      <Text style={styles.itemTitle}>
-                        {number}. {item.title}
-                      </Text>
-                      {(place || kind) && (
-                        <Text style={styles.itemMeta}>{[place, kind].filter(Boolean).join("  ·  ")}</Text>
-                      )}
-                      <Text style={styles.itemBody}>{item.body}</Text>
-                      {withSources && item.url && (
-                        <Link src={item.url} style={styles.itemUrl}>
-                          {item.url}
-                        </Link>
-                      )}
-                    </View>
-                  );
-                })}
               </Row>
             </View>
           ))}
@@ -475,3 +447,20 @@ export function ReportDocument({
     </Document>
   );
 }
+
+/* Shared with the Short Summaries and the period reports, which reuse the
+ * template's table, colours and contact block. */
+export {
+  styles as reportStyles,
+  HeadRow,
+  Row,
+  Contact,
+  dayLabel,
+  THREAT_LABEL,
+  TREND_LABEL,
+  REGION_GROUP_LABEL,
+  FONT as REPORT_FONT,
+  INK as REPORT_INK,
+  LINK as REPORT_LINK,
+  SHADOW as REPORT_SHADOW,
+};

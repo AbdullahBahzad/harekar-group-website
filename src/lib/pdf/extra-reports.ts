@@ -1,0 +1,98 @@
+import { renderToBuffer } from "@react-pdf/renderer";
+import { prisma } from "@/lib/prisma";
+import { eventToItem, REPORT_WITH_EVENTS, reportContentOf } from "@/lib/report-load";
+import { GOVERNORATES, THREAT_LEVELS, type GovernorateKey, type GovernorateRiskEntry, type ThreatLevel } from "@/lib/report-shape";
+import { PERIOD_TITLE, type Period } from "@/lib/report-periods";
+import { formatCoverDate, readReportAssets } from "./render-report-pdf";
+import { ShortSummariesDocument, type ReportClientInfo } from "./short-summaries-document";
+import { PeriodReportDocument } from "./period-document";
+
+/**
+ * The Short Summaries and the period reports (weekly, monthly, yearly,
+ * custom dates), rendered on demand. Period reports are built from the Daily
+ * Security Reports only — the client's rule — which is what the event table
+ * holds. Importing `render-report-pdf` also registers the report fonts.
+ */
+
+const GOVERNORATE_KEYS = new Set<string>(GOVERNORATES.map((g) => g.key));
+
+export async function loadReportClient(id: string | null | undefined): Promise<ReportClientInfo | null> {
+  if (!id) return null;
+  const row = await prisma.reportClient.findUnique({ where: { id } }).catch(() => null);
+  if (!row) return null;
+  return {
+    name: row.name,
+    emergencyNumbers: row.emergencyNumbers,
+    aorName: row.aorName,
+    aorGovernorates: row.aorGovernorates.filter((g): g is GovernorateKey => GOVERNORATE_KEYS.has(g)),
+    logo: row.logoData ? Buffer.from(row.logoData) : null,
+  };
+}
+
+const slug = (value: string) => value.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "").toUpperCase();
+
+export async function renderShortSummariesPdf(
+  reportId: string,
+  clientId: string | null,
+): Promise<{ filename: string; pdf: Buffer } | null> {
+  const report = await prisma.dailyReport.findUnique({ where: { id: reportId }, include: REPORT_WITH_EVENTS });
+  if (!report) return null;
+  const [client, { logo }] = await Promise.all([loadReportClient(clientId), readReportAssets()]);
+  const day = report.date.toISOString().slice(0, 10);
+  const pdf = await renderToBuffer(
+    ShortSummariesDocument({
+      date: report.date,
+      dateLabel: formatCoverDate(report.date),
+      kurdistanThreat: report.kurdistanThreat as ThreatLevel,
+      iraqThreat: report.iraqThreat as ThreatLevel,
+      items: reportContentOf(report).items,
+      client,
+      logo,
+    }),
+  );
+  return { filename: `Short_Summaries_of_Major_Events_in_Kurdistan.${day}.pdf`, pdf: Buffer.from(pdf) };
+}
+
+const rank = (level: ThreatLevel) => THREAT_LEVELS.indexOf(level);
+
+export async function renderPeriodReportPdf(
+  period: Period,
+  { clientId, withSources }: { clientId: string | null; withSources: boolean },
+): Promise<{ filename: string; pdf: Buffer }> {
+  const range = { gte: new Date(`${period.from}T00:00:00Z`), lte: new Date(`${period.to}T00:00:00Z`) };
+  const [rows, latest, client, assets] = await Promise.all([
+    prisma.reportEvent.findMany({ where: { occurredOn: range }, orderBy: [{ occurredOn: "asc" }, { position: "asc" }] }),
+    prisma.dailyReport.findFirst({ where: { date: range }, orderBy: { date: "desc" }, include: REPORT_WITH_EVENTS }),
+    loadReportClient(clientId),
+    readReportAssets(),
+  ]);
+
+  const governorates: GovernorateRiskEntry[] = latest ? (reportContentOf(latest).governorates ?? []) : [];
+  const iraqThreat = (latest?.iraqThreat as ThreatLevel | undefined) ?? null;
+  // North Iraq: the highest risk among its governorates in the latest matrix,
+  // otherwise the Iraq-wide level.
+  const north = governorates
+    .filter((row) => ["NINAWA", "KIRKUK", "SALAH_AL_DIN", "DIYALA"].includes(row.governorate))
+    .map((row) => row.risk);
+  const northThreat = north.length > 0 ? north.reduce((a, b) => (rank(b) > rank(a) ? b : a)) : iraqThreat;
+
+  const pdf = await renderToBuffer(
+    PeriodReportDocument({
+      kind: period.kind,
+      from: period.from,
+      to: period.to,
+      events: rows.map((row) => ({ item: eventToItem(row), day: row.occurredOn.toISOString().slice(0, 10) })),
+      kurdistanThreat: (latest?.kurdistanThreat as ThreatLevel | undefined) ?? null,
+      iraqThreat,
+      northThreat,
+      governorates,
+      client,
+      withSources,
+      ...assets,
+    }),
+  );
+
+  const who = client ? `_${slug(client.name)}` : "";
+  const filename = `${slug(PERIOD_TITLE[period.kind])}${who}.${period.from}_${period.to}${withSources ? "" : "_no_sources"}.pdf`;
+  return { filename, pdf: Buffer.from(pdf) };
+}

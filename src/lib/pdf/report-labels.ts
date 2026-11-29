@@ -4,6 +4,7 @@ import type {
   EventSeverity,
   GovernorateKey,
   ReportCategory,
+  ReportRegion,
   ReportNewsItem,
 } from "@/lib/report-shape";
 
@@ -19,6 +20,13 @@ export const CATEGORY_HEADING: Record<ReportCategory, string> = {
   MINISTERIAL: "Ministerial Activities",
   GOVERNANCE_POLITICAL: "Governance and Political Activities",
   LOCAL_INTERNATIONAL: "Local and International Interests",
+};
+
+/** The Daily report's only section titles — see `REPORT_REGIONS`. */
+export const REPORT_REGION_HEADING: Record<ReportRegion, string> = {
+  KURDISTAN_REGION: "Kurdistan Region of Iraq",
+  IRAQ_NORTH: "Iraq North",
+  IRAQ_WIDE: "Iraq Wide",
 };
 
 /** Heading for events filed before categories existed. */
