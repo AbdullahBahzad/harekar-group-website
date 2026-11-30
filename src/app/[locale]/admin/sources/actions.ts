@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   draftReportItems,
@@ -30,6 +31,7 @@ import {
 import { inIraq } from "@/lib/report-geo";
 import { cleanKeywords, matchKeywords } from "@/lib/keyword-match";
 import { autoFile } from "@/lib/auto-file";
+import { cleanEvent, repeatedLines } from "@/lib/clean-saved-events";
 import { fetchHeadlines, type Headline } from "@/lib/headlines";
 import {
   listCombinedSources,
@@ -854,4 +856,41 @@ export async function fetchKeywordHeadlines(
     articlesSearched: toSearch.length,
     articleCapReached: pending.length > ARTICLE_SEARCH_CAP,
   };
+}
+
+/* ---- clean saved stories --------------------------------------------------- */
+
+/**
+ * Cleans the stories saved in the last `days` days (see
+ * `clean-saved-events.ts`): ticker lines, site boilerplate and time stamps
+ * out, places and tags read again except those entered by hand. Returns how
+ * many stories changed.
+ */
+export async function cleanSavedStories(days = 60): Promise<{ checked: number; changed: number }> {
+  await assertReportsAccess();
+  const since = new Date(Date.now() - days * 86_400_000);
+  const events = await prisma.reportEvent.findMany({
+    where: { occurredOn: { gte: since } },
+    select: {
+      id: true, title: true, body: true, shortSummary: true, manualFields: true,
+      classification: true, category: true, severity: true, region: true,
+      governorate: true, area: true, latitude: true, longitude: true, places: true,
+    },
+  });
+  const repeated = repeatedLines(events);
+  let changed = 0;
+  for (const event of events) {
+    const next = cleanEvent(event, repeated);
+    const differs = (Object.keys(next) as (keyof typeof next)[]).some(
+      (key) => JSON.stringify(next[key] ?? null) !== JSON.stringify((event as Record<string, unknown>)[key] ?? null),
+    );
+    if (!differs) continue;
+    await prisma.reportEvent.update({
+      where: { id: event.id },
+      data: { ...next, places: next.places === undefined ? undefined : (next.places as Prisma.InputJsonValue) },
+    });
+    changed += 1;
+  }
+  revalidateReports();
+  return { checked: events.length, changed };
 }

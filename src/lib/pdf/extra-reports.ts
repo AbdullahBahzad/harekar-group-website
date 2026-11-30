@@ -59,6 +59,24 @@ export async function renderShortSummariesPdf(
 
 const rank = (level: ThreatLevel) => THREAT_LEVELS.indexOf(level);
 
+/**
+ * One entry per story: the same article saved in several daily reports
+ * (it stays on a news homepage for days) is shown once, on the first day it
+ * was reported. Matched by its link, or by its headline when it has none.
+ */
+function uniqueEvents<T extends { item: { url: string | null; title: string } }>(events: T[]): T[] {
+  const seen = new Set<string>();
+  return events.filter(({ item }) => {
+    const title = item.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const keys = [item.url ? `u:${item.url.replace(/[?#].*$/, "").replace(/\/$/, "")}` : null, title ? `t:${title}` : null].filter(
+      (k): k is string => Boolean(k),
+    );
+    if (keys.some((k) => seen.has(k))) return false;
+    keys.forEach((k) => seen.add(k));
+    return true;
+  });
+}
+
 export async function renderPeriodReportPdf(
   period: Period,
   { clientId, withSources }: { clientId: string | null; withSources: boolean },
@@ -86,7 +104,7 @@ export async function renderPeriodReportPdf(
       kind: period.kind,
       from: period.from,
       to: period.to,
-      events: rows.map((row) => ({ item: eventToItem(row), day: row.occurredOn.toISOString().slice(0, 10) })),
+      events: uniqueEvents(rows.map((row) => ({ item: eventToItem(row), day: row.occurredOn.toISOString().slice(0, 10) }))),
       kurdistanThreat: (latest?.kurdistanThreat as ThreatLevel | undefined) ?? null,
       iraqThreat,
       northThreat,

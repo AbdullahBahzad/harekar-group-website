@@ -45,6 +45,20 @@ function looksLikeArticlePath(pathname: string): boolean {
 }
 
 /**
+ * Drops a time stamp some homepages print inside the headline's link —
+ * "Yesterday, 20:53 Lebanon: …", "Today 11:17 …", "2 hours ago …",
+ * "6-05-2026, 20:53 …" — so the report title is the headline alone.
+ */
+export function stripTimestamp(title: string): string {
+  return title
+    .replace(
+      /^((yesterday|today|just now|\d+\s+(minutes?|mins?|hours?|hrs?|days?)\s+ago|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2})[,\s]*)?(\d{1,2}:\d{2}(\s*[ap]m)?)?[,\s\-–|]*/i,
+      "",
+    )
+    .trim();
+}
+
+/**
  * Cap per source — a homepage check, not a full crawl. Applied *after*
  * sorting by relevance (below), so on a source with more candidates than
  * this a festival story loses its slot to a security one rather than the
@@ -100,19 +114,21 @@ export async function fetchHeadlines(sourceUrl: string): Promise<Headline[]> {
     if (!looksLikeArticlePath(url.pathname)) return;
 
     const innerHtml = anchor.html() ?? "";
-    const title = innerHtml
+    const rawTitle = innerHtml
       .replace(/<[^>]+>/g, " ")
       .replace(/&nbsp;/g, " ")
       .replace(/&amp;/g, "&")
       .replace(/\s+/g, " ")
       .trim();
+    const title = stripTimestamp(rawTitle);
 
     if (title.length < 15 || title.length > 180) return;
     if (!title.includes(" ")) return;
 
     const key = url.origin + url.pathname;
     if (!seen.has(key)) {
-      seen.set(key, { title, date: detectHeadlineDate($, anchor, title, now) });
+      // The date is read from the text as the site printed it, time and all.
+      seen.set(key, { title, date: detectHeadlineDate($, anchor, rawTitle, now) });
     }
   });
 

@@ -76,7 +76,7 @@ export const PLACES: Record<GovernorateKey, Place> = {
     towns: [
       t("Ramadi", 33.4258, 43.2994, "ramadi", "الرمادي"),
       t("Fallujah", 33.35, 43.78, "fallujah", "falluja", "الفلوجة"),
-      t("Hit", 33.637, 42.827, "hit$", "هيت"),
+      t("Hit", 33.637, 42.827, "re:Hit", "هيت"),
       t("Haditha", 34.139, 42.378, "haditha", "حديثة"),
       t("Al-Qaim", 34.39, 41.02, "qaim", "القائم"),
       t("Rutba", 33.0372, 40.2853, "rutba", "الرطبة"),
@@ -198,10 +198,24 @@ const escape = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * Where in normalised text a name appears, or -1. Latin names match from the
- * start of a word (a trailing "$" demands the whole word: "hit$" is the town,
- * not "hits"); Arabic-script names anywhere, as prefixes attach to words.
+ * start of a word (a trailing "$" demands the whole word); Arabic-script
+ * names anywhere, as prefixes attach to words; "re:" names use a place phrase
+ * (see `PLACE_PHRASE`).
  */
-function mentions(text: string, name: string): number {
+/**
+ * Towns whose English name is also a common English word ("Hit"): they count
+ * only in a place phrase — "in Hit", "near Hit", "Hit district" — matched on
+ * the original text, so "a US drone hit a fishing boat" is not Anbar.
+ */
+const PLACE_PHRASE: Record<string, RegExp> = {
+  Hit: /(\b(in|near|of|from|at|outside|around|to|into|west of|east of|north of|south of)\s+Hit\b)|(\bHit\s+(district|town|city|area|county|subdistrict|in\s+Anbar|,\s*Anbar|,\s*western Anbar))/,
+};
+
+function mentions(text: string, name: string, raw = ""): number {
+  if (name.startsWith("re:")) {
+    const match = PLACE_PHRASE[name.slice(3)]?.exec(raw);
+    return match ? match.index : -1;
+  }
   const whole = name.endsWith("$");
   const key = normalise(whole ? name.slice(0, -1) : name);
   if (!key) return -1;
@@ -235,7 +249,7 @@ export function findPlaces(rawText: string): PlaceHit[] {
     let best: PlaceHit | null = null;
     for (const town of place.towns) {
       for (const alias of town.aliases) {
-        const at = mentions(text, alias);
+        const at = mentions(text, alias, rawText);
         if (at >= 0 && (!best || at < best.position)) {
           best = { governorate: key, area: town.area, latitude: town.lat, longitude: town.lng, position: at };
         }
@@ -266,3 +280,40 @@ export function findPlaces(rawText: string): PlaceHit[] {
 export function capitalOf(governorate: GovernorateKey) {
   return PLACES[governorate].capital;
 }
+
+/**
+ * Places outside Iraq that a regional news feed often reports on. A story
+ * that names one of these and no place in Iraq is about somewhere else:
+ * it gets no pin on the Iraq map and is marked "Outside Iraq".
+ */
+const FOREIGN_NAMES = [
+  "iran", "iranian", "tehran", "hormuz", "persian gulf", "gulf of oman", "lebanon", "lebanese", "beirut", "hezbollah",
+  "syria", "syrian", "damascus", "aleppo", "idlib", "raqqa", "deir ez-zor", "deir ezzor", "hasakah", "qamishli",
+  "saudi", "riyadh", "jeddah", "yemen", "yemeni", "houthi", "houthis", "sanaa", "red sea", "israel", "israeli",
+  "gaza", "tel aviv", "jerusalem", "west bank", "turkey", "turkiye", "türkiye", "ankara", "istanbul", "kuwait",
+  "jordan", "amman", "oman", "muscat", "uae", "emirates", "dubai", "abu dhabi", "qatar", "doha", "bahrain", "egypt",
+  "cairo", "ukraine", "russia", "moscow", "washington", "europe", "china", "beijing",
+  "إيران", "طهران", "لبنان", "بيروت", "سوريا", "دمشق", "السعودية", "اليمن", "الحوثي", "إسرائيل", "غزة", "تركيا", "الكويت", "الأردن",
+  "ئێران", "تاران", "سووریا", "تورکیا", "لوبنان",
+];
+
+/** Words that tie a story to Iraq even when it names no town. */
+const IRAQ_NAMES = [
+  "iraq", "iraqi", "kurdistan", "kurdish", "krg", "kri", "peshmerga", "pmf", "hashd", "asayish",
+  "العراق", "عراقي", "كردستان", "الحشد", "البيشمركة", "عێراق", "کوردستان", "پێشمەرگە",
+];
+
+/**
+ * True when a story is about somewhere abroad: its headline names a place
+ * outside Iraq, and neither names Iraq or the Region nor any place in Iraq
+ * appears in the story. "Iraq's FM meets Iranian envoy" stays in Iraq.
+ */
+export function isOutsideIraq(headline: string, placesInIraq: number): boolean {
+  if (placesInIraq > 0) return false;
+  const text = normalise(headline);
+  if (IRAQ_NAMES.some((name) => mentions(text, name) >= 0)) return false;
+  return FOREIGN_NAMES.some((name) => mentions(text, name) >= 0);
+}
+
+/** The area label of a story about somewhere outside Iraq. */
+export const OUTSIDE_IRAQ = "Outside Iraq";

@@ -8,7 +8,7 @@ import type {
   ReportNewsItem,
 } from "@/lib/report-shape";
 import { hits, normalise } from "@/lib/keyword-match";
-import { KURDISTAN_GOVERNORATES, findPlaces } from "@/lib/places";
+import { KURDISTAN_GOVERNORATES, OUTSIDE_IRAQ, findPlaces, isOutsideIraq } from "@/lib/places";
 
 /**
  * Files a news story for the daily report without an AI service: where it
@@ -245,13 +245,15 @@ export function autoFile(title: string, body: string): AutoFiling {
   }));
   const place = places[0] ?? null;
   const governorate: GovernorateKey | null = place?.governorate ?? null;
+  // A story about somewhere abroad gets no pin on the Iraq map.
+  const abroad = !place && isOutsideIraq(title, placeHits.length);
 
   return {
     category,
     classification,
     severity,
     governorate,
-    area: place?.area ?? null,
+    area: place?.area ?? (abroad ? OUTSIDE_IRAQ : null),
     latitude: place?.latitude ?? null,
     longitude: place?.longitude ?? null,
     places,

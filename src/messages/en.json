@@ -1545,7 +1545,12 @@
         "withSources": "With sources",
         "download": "Download PDF",
         "badDates": "Choose valid dates (at most about a year apart).",
-        "dailyOnly": "Export uses Daily Security Reports only. Short Summaries are never included."
+        "dailyOnly": "Export uses Daily Security Reports only. Short Summaries are never included.",
+        "clean": "Clean saved stories",
+        "cleaning": "Cleaning…",
+        "cleanHint": "Removes copied site headlines, “Copy link” lines and time stamps from stories saved in the last 60 days, and re-reads their places and tags. Anything entered by hand is kept.",
+        "cleaned": "{checked} stories checked, {changed} cleaned.",
+        "cleanFailed": "Could not clean the stories. Please try again."
       },
       "shortSummariesPdf": "Short Summaries PDF"
     },
