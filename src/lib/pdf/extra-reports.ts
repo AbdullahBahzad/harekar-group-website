@@ -1,5 +1,7 @@
 import { renderToBuffer } from "@react-pdf/renderer";
 import { prisma } from "@/lib/prisma";
+import { parseAorArea } from "@/lib/aor-area";
+import { loadReportSettings } from "@/lib/report-settings-store";
 import { eventToItem, REPORT_WITH_EVENTS, reportContentOf } from "@/lib/report-load";
 import { GOVERNORATES, THREAT_LEVELS, type GovernorateKey, type GovernorateRiskEntry, type ThreatLevel } from "@/lib/report-shape";
 import { PERIOD_TITLE, type Period } from "@/lib/report-periods";
@@ -25,6 +27,7 @@ export async function loadReportClient(id: string | null | undefined): Promise<R
     emergencyNumbers: row.emergencyNumbers,
     aorName: row.aorName,
     aorGovernorates: row.aorGovernorates.filter((g): g is GovernorateKey => GOVERNORATE_KEYS.has(g)),
+    aorArea: parseAorArea(row.aorArea),
     logo: row.logoData ? Buffer.from(row.logoData) : null,
   };
 }
@@ -37,7 +40,7 @@ export async function renderShortSummariesPdf(
 ): Promise<{ filename: string; pdf: Buffer } | null> {
   const report = await prisma.dailyReport.findUnique({ where: { id: reportId }, include: REPORT_WITH_EVENTS });
   if (!report) return null;
-  const [client, { logo }] = await Promise.all([loadReportClient(clientId), readReportAssets()]);
+  const [client, { logo }, settings] = await Promise.all([loadReportClient(clientId), readReportAssets(), loadReportSettings()]);
   const day = report.date.toISOString().slice(0, 10);
   const pdf = await renderToBuffer(
     ShortSummariesDocument({
@@ -48,6 +51,7 @@ export async function renderShortSummariesPdf(
       items: reportContentOf(report).items,
       client,
       logo,
+      harekarEmergency: settings.contacts.emergency,
     }),
   );
   return { filename: `Short_Summaries_of_Major_Events_in_Kurdistan.${day}.pdf`, pdf: Buffer.from(pdf) };
@@ -60,11 +64,12 @@ export async function renderPeriodReportPdf(
   { clientId, withSources }: { clientId: string | null; withSources: boolean },
 ): Promise<{ filename: string; pdf: Buffer }> {
   const range = { gte: new Date(`${period.from}T00:00:00Z`), lte: new Date(`${period.to}T00:00:00Z`) };
-  const [rows, latest, client, assets] = await Promise.all([
+  const [rows, latest, client, assets, settings] = await Promise.all([
     prisma.reportEvent.findMany({ where: { occurredOn: range }, orderBy: [{ occurredOn: "asc" }, { position: "asc" }] }),
     prisma.dailyReport.findFirst({ where: { date: range }, orderBy: { date: "desc" }, include: REPORT_WITH_EVENTS }),
     loadReportClient(clientId),
     readReportAssets(),
+    loadReportSettings(),
   ]);
 
   const governorates: GovernorateRiskEntry[] = latest ? (reportContentOf(latest).governorates ?? []) : [];
@@ -72,7 +77,7 @@ export async function renderPeriodReportPdf(
   // North Iraq: the highest risk among its governorates in the latest matrix,
   // otherwise the Iraq-wide level.
   const north = governorates
-    .filter((row) => ["NINAWA", "KIRKUK", "SALAH_AL_DIN", "DIYALA"].includes(row.governorate))
+    .filter((row) => ["NINAWA", "KIRKUK", "SALAH_AL_DIN"].includes(row.governorate))
     .map((row) => row.risk);
   const northThreat = north.length > 0 ? north.reduce((a, b) => (rank(b) > rank(a) ? b : a)) : iraqThreat;
 
@@ -86,8 +91,12 @@ export async function renderPeriodReportPdf(
       iraqThreat,
       northThreat,
       governorates,
+      politicalKurdistan: latest?.politicalKurdistan ?? null,
+      politicalIraq: latest?.politicalIraq ?? null,
+      weather: latest?.weather ?? null,
       client,
       withSources,
+      settings,
       ...assets,
     }),
   );

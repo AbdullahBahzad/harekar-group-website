@@ -5,6 +5,9 @@ import { getRecentReports } from "@/lib/dashboard-reports";
 import { listCombinedSources } from "@/lib/report-sources-db";
 import { prisma } from "@/lib/prisma";
 import ReportClientsPanel from "@/components/admin/ReportClientsPanel";
+import { parseAorArea } from "@/lib/aor-area";
+import ReportSettingsPanel from "@/components/admin/ReportSettingsPanel";
+import { resolveReportSettings } from "@/lib/report-settings";
 
 export default async function SourcesStation({
   params,
@@ -42,17 +45,24 @@ export default async function SourcesStation({
         emergencyNumbers: true,
         aorName: true,
         aorGovernorates: true,
+        aorArea: true,
         updatedAt: true,
       },
     })
     .then((rows) =>
-      rows.map(({ logoType, updatedAt, ...row }) => ({
+      rows.map(({ logoType, updatedAt, aorArea, ...row }) => ({
         ...row,
+        aorArea: parseAorArea(aorArea),
         hasLogo: Boolean(logoType),
         updatedAt: updatedAt.toISOString(),
       })),
     )
     .catch(() => []);
+
+  // Report settings — none saved yet (or no table yet) reads as the defaults.
+  const reportSettings = await prisma.reportSettings
+    .findUnique({ where: { id: "default" }, select: { data: true, updatedAt: true } })
+    .catch(() => null);
 
   return (
     <>
@@ -74,6 +84,12 @@ export default async function SourcesStation({
       />
       <div className="mt-6">
         <ReportClientsPanel clients={clients} />
+      </div>
+      <div className="mt-6">
+        <ReportSettingsPanel
+          initial={resolveReportSettings(reportSettings?.data)}
+          photoVersion={reportSettings?.updatedAt.toISOString() ?? "default"}
+        />
       </div>
     </>
   );

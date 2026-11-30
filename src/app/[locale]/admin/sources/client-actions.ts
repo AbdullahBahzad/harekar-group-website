@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { auth } from "@/auth";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { circleArea, parseAorArea, type AorArea } from "@/lib/aor-area";
 import { GOVERNORATES, type GovernorateKey } from "@/lib/report-shape";
 
 /**
@@ -69,6 +71,8 @@ export async function saveReportClient(formData: FormData): Promise<ReportClient
     emergencyNumbers: text("emergencyNumbers", 300),
     aorName: text("aorName", 120),
     aorGovernorates: [...new Set(aorGovernorates)],
+    // No outline (or fewer than three points) clears it.
+    aorArea: parseAorArea(formData.get("aorArea")) ?? Prisma.DbNull,
     ...(logo ?? {}),
   };
 
@@ -95,66 +99,65 @@ export async function deleteReportClient(formData: FormData): Promise<void> {
 }
 
 /**
- * Makes a report client from every customer logo on the website, so reports
- * can carry a logo straight away. The website's logos are white artwork on a
- * transparent background (made for the dark logo wall), so each is trimmed
- * and turned dark for a white report page. Details are SAMPLE values marked
- * as such, to be replaced client by client. Clients that already exist (same
- * name) are left alone.
+ * Harekar's report clients, with the logo, area (AOR) and emergency number
+ * printed on the cover of their own reports (the files sent 29 Nov 2026).
+ * Logos are cut from those covers and ship in public/report-clients.
+ */
+const KNOWN_CLIENTS: {
+  name: string;
+  file: string;
+  aorName: string;
+  aorGovernorates: string[];
+  emergencyNumbers: string | null;
+  /**
+   * A first outline, traced from the maps on their reports' covers and the
+   * fields' known places — approximate; redraw it on the map in the admin.
+   */
+  area: AorArea;
+}[] = [
+  { name: "Toyota Iraq", file: "toyota.png", aorName: "Erbil", aorGovernorates: ["ERBIL"], emergencyNumbers: "+964 750 790 2444", area: circleArea(36.19, 44.01, 9) },
+  // Printed as 009677510149060 on their Short Summaries; 00967 is Yemen's code, so read as Iraq's 00964.
+  { name: "Gazprom Neft", file: "gazprom.png", aorName: "Garmian Block", aorGovernorates: ["SULAYMANIYAH"], emergencyNumbers: "009647510149060",
+    area: [[44.92, 34.92], [45.12, 35.02], [45.3, 34.93], [45.33, 34.74], [45.16, 34.6], [44.95, 34.66]] },
+  { name: "DNO", file: "dno.png", aorName: "Baeshiqa & Zartik Block", aorGovernorates: ["NINAWA", "DUHOK"], emergencyNumbers: "+964 75 04 43 72 14",
+    area: [[43.25, 36.42], [43.4, 36.6], [43.62, 36.62], [43.66, 36.48], [43.45, 36.36], [43.28, 36.36]] },
+  // Their weekly report leaves the client's emergency number blank.
+  { name: "HKN Energy Ltd", file: "hkn.png", aorName: "Sarsang Block", aorGovernorates: ["DUHOK"], emergencyNumbers: null,
+    area: [[43.18, 36.93], [43.36, 37.04], [43.62, 37.02], [43.7, 36.92], [43.5, 36.86], [43.25, 36.86]] },
+  { name: "OP Hawler Kurdistan Ltd", file: "op-hawler.png", aorName: "Erbil", aorGovernorates: ["ERBIL"], emergencyNumbers: "+964 750 257 2003",
+    area: [[43.62, 36.02], [43.7, 36.3], [43.88, 36.33], [44.0, 36.18], [43.9, 35.98], [43.72, 35.95]] },
+];
+
+/**
+ * Adds Harekar's known report clients (Toyota, Gazprom, DNO, HKN, OP Hawler)
+ * with their real logos and details. A client already here by the same name
+ * is left as it is, so edits made by hand are never overwritten. New clients
+ * are added by hand with "Add client".
  */
 export async function importWebsiteClients(): Promise<{ created: number }> {
   await assertReportsAccess();
-  const sharp = (await import("sharp")).default;
-
-  const rows = await prisma.client.findMany({
-    where: { imageData: { not: null } },
-    orderBy: [{ category: "asc" }, { sortOrder: "asc" }],
-    select: { name: true, category: true, imageData: true },
-  });
-  let sources: { name: string; bytes: Buffer }[] = rows.map((row, i) => ({
-    name: row.name?.trim() || `${row.category.toUpperCase()} client ${i + 1}`,
-    bytes: Buffer.from(row.imageData!),
-  }));
-  if (sources.length === 0) {
-    // No logos in the database yet: use the files the site ships with.
-    const { clientLogos } = await import("@/lib/client-logos");
-    sources = await Promise.all(
-      clientLogos.map(async (logo) => ({
-        name: logo.name ?? `${logo.category.toUpperCase()} client ${logo.n}`,
-        bytes: await readFile(path.join(process.cwd(), "public", "clients", `logo-${logo.n}.png`)),
-      })),
-    );
-  }
-
-  const existing = new Set((await prisma.reportClient.findMany({ select: { name: true } })).map((c) => c.name));
+  const rows = await prisma.reportClient.findMany({ select: { id: true, name: true, aorArea: true } });
+  const existing = new Map(rows.map((c) => [c.name, c]));
   let created = 0;
-  for (const source of sources) {
-    if (existing.has(source.name)) continue;
-    let logoData: Uint8Array<ArrayBuffer> | null = null;
-    try {
-      // White on transparent -> dark on transparent, trimmed, at most 600px wide.
-      const png = await sharp(source.bytes)
-        .ensureAlpha()
-        .trim()
-        .negate({ alpha: false })
-        .resize({ width: 600, withoutEnlargement: true })
-        .png()
-        .toBuffer();
-      logoData = new Uint8Array(png);
-    } catch (error) {
-      console.error(`Could not convert the logo of ${source.name}`, error);
+  for (const client of KNOWN_CLIENTS) {
+    const known = existing.get(client.name);
+    if (known) {
+      // Already here: only an outline that was never drawn is filled in.
+      if (known.aorArea === null) await prisma.reportClient.update({ where: { id: known.id }, data: { aorArea: client.area } });
+      continue;
     }
+    const bytes = await readFile(path.join(process.cwd(), "public", "report-clients", client.file)).catch(() => null);
     await prisma.reportClient.create({
       data: {
-        name: source.name,
-        logoData,
-        logoType: logoData ? "image/png" : null,
-        emergencyNumbers: "0750 000 0000 – 0750 000 0000 (sample)",
-        aorName: "Sample AOR (replace)",
-        aorGovernorates: ["ERBIL"],
+        name: client.name,
+        logoData: bytes ? new Uint8Array(bytes) : null,
+        logoType: bytes ? "image/png" : null,
+        emergencyNumbers: client.emergencyNumbers,
+        aorName: client.aorName,
+        aorGovernorates: client.aorGovernorates,
+        aorArea: client.area,
       },
     });
-    existing.add(source.name);
     created += 1;
   }
 

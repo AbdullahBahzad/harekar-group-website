@@ -55,6 +55,67 @@ const CLASSIFICATION_RULES: Rule<EventClassification>[] = [
   { value: "RTA", words: ["traffic accident", "road accident", "car accident", "collision", "crash", "overturn", "حادث سير", "تصادم", "ڕووداوی هاتووچۆ", "پێکدادانی ئۆتۆمبێل"] },
   { value: "PROTEST", words: ["protest", "demonstrat", "sit-in", "rally", "احتجاج", "تظاهر", "اعتصام", "خۆپیشاندان", "مانگرتن"] },
   { value: "NATURAL_DISASTER", words: ["earthquake", "flood", "storm", "wildfire", "landslide", "drought", "dust storm", "زلزال", "فيضان", "سيول", "عاصفة", "بوومەلەرزە", "لافاو", "ڕەشەبا"] },
+];
+
+/**
+ * Every other acronym on the report's ACRONYMS page (ISIS, PKK, PMF, CP, IDP,
+ * KIA …), so a fetched story is tagged with one whenever it names one. Tried
+ * only when none of the incident types above match: "ISIS IED kills two" is
+ * an IED, while "ISIS cell spotted near Makhmour" is ISIS. Bare short forms
+ * that are also English words (AT, AO, IS, CP, SF) are matched only by their
+ * spelled-out names.
+ */
+const ACRONYM_RULES: Rule<EventClassification>[] = [
+  { value: "AQIZAM", words: ["aqizam", "al qaida associated", "al-qaida associated"] },
+  { value: "AO", words: ["area of operations$"] },
+  { value: "APC", words: ["armored personnel carrier", "armoured personnel carrier", "apc$", "apcs$", "مدرعة", "مدرعات"] },
+  { value: "AQ", words: ["al-qaeda", "al qaeda", "al-qaida", "al qaida", "القاعدة"] },
+  { value: "AT", words: ["anti-tank mine", "anti-tank$"] },
+  { value: "BXP", words: ["border crossing", "border gate", "crossing point", "bxp$", "منفذ حدودي", "معبر", "خاڵی سنووری"] },
+  { value: "CP", words: ["checkpoint", "check point", "سيطرة", "نقطة تفتيش", "بازگە"] },
+  { value: "CLC", words: ["concerned local citizens", "sahwa", "awakening council", "الصحوة"] },
+  { value: "COP", words: ["chief of police", "police chief", "police commander", "قائد الشرطة", "مدير شرطة", "بەڕێوەبەری پۆلیس"] },
+  { value: "CET", words: ["convoy escort", "convoy", "escort team", "رتل", "کاروان"] },
+  { value: "DOD", words: ["department of defense", "pentagon"] },
+  { value: "DOS", words: ["department of state", "state department"] },
+  { value: "ECP", words: ["entry control point", "entry point", "main gate", "ecp$"] },
+  { value: "FOM", words: ["freedom of movement", "road closure", "road closed", "roads closed", "curfew", "حظر تجوال", "قطع الطريق", "ڕێگا داخرا"] },
+  { value: "GOI", words: ["government of iraq", "iraqi government", "federal government", "baghdad government", "الحكومة العراقية", "الحكومة الاتحادية", "حکومەتی عێراق", "حکومەتی فیدراڵ"] },
+  { value: "HCN", words: ["host country national", "local staff", "local employee"] },
+  { value: "HME", words: ["home made explosive", "homemade explosive", "home-made explosive", "hme$", "متفجرات محلية الصنع"] },
+  { value: "HVT", words: ["high value target", "high-value target", "senior leader", "senior commander", "wali$", "emir$", "قيادي", "والي", "امير"] },
+  { value: "IDP", words: ["displaced", "idp$", "idps$", "camp for", "النازحين", "نازحين", "ئاوارە"] },
+  { value: "IOC", words: ["oil company", "oil companies", "oil field", "oilfield", "gas field", "dno$", "hkn$", "gulf keystone", "dana gas", "genel", "نفطية", "حقل", "کێڵگەی نەوت"] },
+  { value: "IS", words: ["islamic state"] },
+  { value: "ISIS", words: ["isis", "daesh", "داعش", "دەعش"] },
+  { value: "IA", words: ["iraqi army", "الجيش العراقي", "سوپای عێراق"] },
+  { value: "ISF", words: ["iraqi security forces", "security forces", "federal police", "counter-terrorism service", "cts$", "القوات الامنية", "الشرطة الاتحادية", "جهاز مكافحة الارهاب"] },
+  { value: "ISIL", words: ["isil", "islamic state in iraq and the levant", "islamic state of iraq and the levant"] },
+  { value: "IZ", words: ["international zone", "green zone", "المنطقة الخضراء", "ناوچەی سەوز"] },
+  { value: "KIA", words: ["killed in action", "soldier killed", "soldiers killed", "martyred", "استشهد", "شهيد", "شەهید"] },
+  { value: "MIA", words: ["missing in action", "went missing", "missing$", "مفقود", "ون بوو"] },
+  { value: "MOD", words: ["ministry of defense", "ministry of defence", "defense ministry", "defence ministry", "وزارة الدفاع", "وەزارەتی بەرگری"] },
+  { value: "MOI", words: ["ministry of interior", "interior ministry", "وزارة الداخلية", "وەزارەتی ناوخۆ"] },
+  { value: "MOO", words: ["ministry of oil", "oil ministry", "وزارة النفط", "وەزارەتی نەوت"] },
+  { value: "MOT", words: ["ministry of transport", "transport ministry", "وزارة النقل", "وەزارەتی گواستنەوە"] },
+  { value: "MSR", words: ["main supply route", "highway", "motorway", "main road", "erbil-kirkuk road", "طريق دولي", "الطريق السريع", "ڕێگای سەرەکی"] },
+  { value: "NGO", words: ["ngo$", "ngos$", "non-governmental", "humanitarian organisation", "humanitarian organization", "aid group", "منظمة", "ڕێکخراو"] },
+  { value: "OCG", words: ["organized crime", "organised crime", "smuggling", "smuggler", "drug trafficking", "drugs", "narcotics", "gang$", "تهريب", "مخدرات", "عصابة", "قاچاخ", "ماددەی هۆشبەر"] },
+  { value: "OPF", words: ["oil protection force", "oil police", "energy police", "شرطة النفط", "حماية المنشآت النفطية"] },
+  { value: "PMF", words: ["pmf$", "popular mobilization", "popular mobilisation", "hashd", "kataib", "kata'ib", "militia", "الحشد", "حشد", "حەشد"] },
+  { value: "POI", words: ["point of impact", "impact site", "landed in", "fell in", "fell on", "سقط", "سقوط", "کەوتە"] },
+  { value: "POO", words: ["point of origin", "launched from", "fired from", "اطلقت من", "انطلقت من"] },
+  { value: "PSC", words: ["private security company", "security company", "private security"] },
+  { value: "PSD", words: ["private security detail", "bodyguard", "bodyguards", "protection detail", "حماية شخصية", "پاسەوان"] },
+  { value: "PJAK", words: ["pjak", "party of free life", "بيجاك", "پژاک"] },
+  { value: "PKK", words: ["pkk", "kurdistan workers", "العمال الكردستاني", "پەکەکە", "پ ک ک"] },
+  { value: "SF", words: ["special forces", "commando", "commandos", "counter-terrorism unit", "القوات الخاصة", "هێزە تایبەتەکان"] },
+  { value: "TCP", words: ["traffic control point", "traffic police", "شرطة المرور", "پۆلیسی هاتووچۆ"] },
+  { value: "VCP", words: ["vehicle checkpoint", "vehicle check point", "vehicle search", "vcp$"] },
+];
+
+/** Politics, tried last so a ministry or party named in passing does not outrank a type above. */
+const POLITICAL_RULE: Rule<EventClassification>[] = [
   { value: "POLITICAL", words: ["parliament", "election", "minister", "government", "cabinet", "governor$", "president", "party", "kdp", "puk", "agreement", "talks", "برلمان", "انتخابات", "وزير", "حكومة", "محافظ", "پەرلەمان", "هەڵبژاردن", "وەزیر", "حکومەت", "پارێزگار"] },
 ];
 
@@ -62,6 +123,8 @@ const CLASSIFICATION_RULES: Rule<EventClassification>[] = [
 const SECURITY_TYPES: EventClassification[] = [
   "IED", "AVIED", "APIED", "UVIED", "EFP", "SVBIED", "PBIED", "BBIED", "SVEST", "SAF", "DBS", "HMG",
   "HG", "RPG", "ATGW", "IDF", "IRL", "SAFIRE", "CPX", "C_PERS", "EOD", "ARREST", "PROTEST",
+  "AQIZAM", "AQ", "AT", "APC", "BXP", "CP", "CLC", "COP", "CET", "ECP", "HME", "HVT", "IS", "ISIS", "IA",
+  "ISF", "ISIL", "IZ", "KIA", "MIA", "OCG", "OPF", "PMF", "POI", "POO", "PSC", "PSD", "PJAK", "PKK", "SF", "TCP", "VCP",
 ];
 /** Event types that affect communities rather than security as such. */
 const LOCAL_TYPES: EventClassification[] = ["NATURAL_DISASTER", "RTA"];
@@ -153,7 +216,10 @@ export function autoFile(title: string, body: string): AutoFiling {
   const classification =
     hitCount(headline, eod.words) + hitCount(story, eod.words) > 0
       ? "EOD"
-      : (bestRule(headline, story, CLASSIFICATION_RULES) ?? "GENERAL");
+      : (bestRule(headline, story, CLASSIFICATION_RULES) ??
+        bestRule(headline, story, ACRONYM_RULES) ??
+        bestRule(headline, story, POLITICAL_RULE) ??
+        "GENERAL");
   const category: ReportCategory = SECURITY_TYPES.includes(classification)
     ? "SECURITY"
     : LOCAL_TYPES.includes(classification)

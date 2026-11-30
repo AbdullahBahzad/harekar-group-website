@@ -908,6 +908,19 @@ model ReportClient {
   aorName          String?
   /// `GovernorateKey`s the AOR covers, for its map.
   aorGovernorates  String[] @default([])
+  /// The AOR's outline (an oil block, a site), drawn in the admin: [longitude, latitude] points.
+  aorArea          Json?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+/// Report settings: one row ("default") holding every adjustable wording,
+/// number and section choice of the period reports (see src/lib/report-settings.ts),
+/// and the cover photo when one has been uploaded.
+model ReportSettings {
+  id             String   @id @default("default")
+  data           Json     @default("{}")
+  coverPhoto     Bytes?
+  coverPhotoType String?
+  updatedAt      DateTime @updatedAt
 }

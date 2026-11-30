@@ -1,43 +1,42 @@
-import { Document, Image, Link, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Fragment } from "react";
+import { Circle, Document, Image, Link, Page, Polygon, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { iraqBorder } from "@/data/iraq";
+import { governorateShapes } from "@/data/iraq-governorates";
 import { ACRONYM_COLUMNS } from "./acronyms";
 import { CalloutMap, chunkForCalloutMaps } from "./callout-map";
+import { fitBounds, projector, type MappedEvent } from "./event-map";
 import { AorMap, type ReportClientInfo } from "./short-summaries-document";
-import { CLASSIFICATION_LABEL, GOVERNORATE_LABEL, REPORT_REGION_HEADING, locationLine } from "./report-labels";
-import {
-  Contact,
-  HeadRow,
-  REGION_GROUP_LABEL,
-  REPORT_FONT,
-  REPORT_INK,
-  REPORT_LINK,
-  REPORT_SHADOW,
-  Row,
-  THREAT_LABEL,
-  TREND_LABEL,
-  reportStyles,
-} from "./report-document";
+import { REPORT_FONT, REPORT_INK, REPORT_LINK, REPORT_SHADOW, THREAT_LABEL } from "./report-document";
 import { orderReportEvents } from "@/lib/report-order";
+import { fillAorSummary, type ReportSettings, type SectionKey } from "@/lib/report-settings";
 import { placesOf } from "@/lib/report-geo";
-import { PERIOD_TITLE, periodLabel, type PeriodKind } from "@/lib/report-periods";
+import { PERIOD_TITLE, periodFor, periodLabel, type PeriodKind } from "@/lib/report-periods";
+import { KURDISTAN_GOVERNORATES } from "@/lib/places";
 import {
-  GOVERNORATES,
-  REGION_GROUPS,
+  THREAT_LEVELS,
+  type GovernorateKey,
   type GovernorateRiskEntry,
   type ReportNewsItem,
+  type ReportRegion,
   type ThreatLevel,
 } from "@/lib/report-shape";
 
 /**
  * The Weekly, Monthly, Yearly and Custom-dates reports, made automatically
- * from the Daily Security Reports saved in the period: cover, contents, then
- * the numbered sections — summary, events map (a box and red arrow per
- * event), events by area, the client's area of operations, threat levels,
- * emergency numbers and acronyms. Custom dates is titled "Security Report
- * Risk Assessment" and adds the North Iraq threat level.
+ * from the Daily Security Reports saved in the period, laid out as Harekar's
+ * own files (sent 29 Nov 2026):
  *
- * A first version, built before the client's own Weekly/Monthly/Custom files
- * arrived (28 Nov 2026): sections and order follow their request; layout and
- * wording will be matched to the originals once they are here.
+ * - Weekly and Monthly — as "WEEKLY SECURITY REPORT DNO 13–19 Nov 2026" and
+ *   "MONTHLY SECURITY REPORT TOYOTA IRAQ ERBIL": gold section bars, the
+ *   client's area of operations (AOR) on the cover, nine sections.
+ * - Custom dates and Yearly — as the six-week "SECURITY REPORT RISK
+ *   ASSESSMENT KALEGRAN 01 September–15 October 2026": blue section titles on
+ *   pale-blue bars, the Kurdistan Region's threats in place of an AOR, North
+ *   Iraq's threat level, seven sections, and the events map as one small map
+ *   per week (per month for a year), three to a landscape page.
+ *
+ * Every page carries the running title at the top and CONFIDENTIAL /
+ * WWW.HAREKARGROUP.COM at the foot, as the originals do.
  */
 
 export type PeriodEvent = { item: ReportNewsItem; day: string };
@@ -51,333 +50,669 @@ export type PeriodPdfProps = {
   iraqThreat: ThreatLevel | null;
   northThreat: ThreatLevel | null;
   governorates: GovernorateRiskEntry[];
+  /** From the latest Daily Security Report in the period. */
+  politicalKurdistan: string | null;
+  politicalIraq: string | null;
+  weather: string | null;
   client: ReportClientInfo | null;
   withSources: boolean;
   logo: Buffer;
   coverPhoto: Buffer;
+  /** The adjustable wording and sections, from Report settings. */
+  settings: ReportSettings;
 };
+
+type Theme = {
+  bar: string;
+  barText: string;
+  underline: boolean;
+  heading: string;
+};
+/** Weekly and Monthly: gold bars, dark olive text. */
+const GOLD: Theme = { bar: "#ffc000", barText: "#4a442a", underline: false, heading: REPORT_INK };
+/** Six-week (custom) and Yearly: pale-blue bars, blue underlined titles. */
+const BLUE: Theme = { bar: "#dbe5f1", barText: "#0070c0", underline: true, heading: "#0070c0" };
+
+const RED = "#ff0000";
 
 const styles = StyleSheet.create({
-  cover: { fontFamily: REPORT_FONT, color: REPORT_INK, position: "relative" },
-  logoShadow: { position: "absolute", left: 40, top: 44, width: 200, height: 78, backgroundColor: REPORT_SHADOW },
-  logoCard: {
-    position: "absolute",
-    left: 36,
-    top: 40,
-    width: 200,
-    height: 78,
-    backgroundColor: "#ffffff",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoImage: { width: 176, height: 68, objectFit: "contain" },
-  clientLogoBox: { position: "absolute", right: 40, top: 40, width: 170, height: 80, alignItems: "flex-end", justifyContent: "center" },
-  clientLogo: { maxWidth: 170, maxHeight: 80, objectFit: "contain" },
-  coverTitleBlock: { position: "absolute", left: 40, right: 40, top: 170 },
-  coverTitle: { fontSize: 26, fontWeight: "bold", color: "#1f3864", marginBottom: 8 },
-  coverLine: { fontSize: 14, marginBottom: 5 },
-  coverPhoto: { position: "absolute", left: 40, right: 40, top: 330, height: 300, objectFit: "cover" },
-  coverPosture: { position: "absolute", left: 40, right: 40, top: 650 },
-  postureLine: { fontSize: 11, marginBottom: 6 },
+  page: { fontFamily: REPORT_FONT, color: REPORT_INK, paddingTop: 52, paddingBottom: 58, paddingHorizontal: 28 },
+  landscape: { fontFamily: REPORT_FONT, color: REPORT_INK, paddingTop: 52, paddingBottom: 50, paddingHorizontal: 22 },
+  runHead: { position: "absolute", top: 22, left: 20, right: 20, fontSize: 9.5, textAlign: "center" },
+  foot: { position: "absolute", bottom: 20, left: 0, right: 0, fontSize: 8.5, textAlign: "center", lineHeight: 1.25 },
   bold: { fontWeight: "bold" },
+  rule: { borderBottomWidth: 0.9, borderBottomColor: REPORT_INK },
 
-  page: { fontFamily: REPORT_FONT, color: REPORT_INK, paddingTop: 30, paddingBottom: 40, paddingHorizontal: 28 },
-  footer: { position: "absolute", bottom: 16, left: 28, right: 28, fontSize: 8, color: "#777", flexDirection: "row", justifyContent: "space-between" },
-  h1: { fontSize: 15, fontWeight: "bold", color: "#1f3864", borderBottomWidth: 1.2, borderBottomColor: "#1f3864", paddingBottom: 3, marginBottom: 10 },
-  h2: { fontSize: 11.5, fontWeight: "bold", marginTop: 8, marginBottom: 5 },
-  p: { fontSize: 10, lineHeight: 1.35, textAlign: "justify", marginBottom: 6 },
-  tocRow: { flexDirection: "row", fontSize: 12, marginBottom: 9 },
-  tocNo: { width: 40, fontWeight: "bold" },
-  note: { fontSize: 8.5, color: "#666", marginBottom: 6 },
+  // Cover
+  logoShadow: { position: "absolute", width: 214, height: 90, backgroundColor: REPORT_SHADOW },
+  logoCard: { position: "absolute", width: 214, height: 90, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" },
+  logoImage: { width: 196, height: 80, objectFit: "contain" },
+  coverTitle: { position: "absolute", right: 28, top: 136, fontSize: 11.5, textAlign: "right" },
+  coverLeft: { position: "absolute", left: 22, width: 236 },
+  hl: { fontSize: 10.5, fontWeight: "bold", textDecoration: "underline", marginBottom: 10 },
+  hlLine: { fontSize: 9.4, marginBottom: 10 },
+  coverPhoto: { position: "absolute", left: 270, right: 18, top: 160, height: 222, objectFit: "cover" },
+  coverRule: { position: "absolute", left: 0, right: 28, borderBottomWidth: 0.7, borderBottomColor: REPORT_INK },
+  aorMapBox: { position: "absolute", left: 270, top: 402, borderWidth: 0.6, borderColor: "#9a917f" },
+  clientLogo: { maxWidth: 150, maxHeight: 50, objectFit: "contain", marginBottom: 3 },
+  smallLogo: { width: 130, height: 46, objectFit: "contain", marginBottom: 3 },
+  contactText: { fontSize: 9.4, lineHeight: 1.3 },
+  mail: { fontSize: 9.4, color: REPORT_LINK, textDecoration: "underline", lineHeight: 1.3 },
 
-  table: { borderTopWidth: 0.75, borderLeftWidth: 0.75, borderRightWidth: 0.75, borderColor: REPORT_INK, marginBottom: 8 },
-  tr: { flexDirection: "row", borderBottomWidth: 0.75, borderBottomColor: REPORT_INK },
-  th: { fontSize: 9, fontWeight: "bold", padding: 4, backgroundColor: "#e5dfec" },
-  td: { fontSize: 9, padding: 4 },
+  // Sections
+  barRow: { flexDirection: "row", paddingVertical: 2, paddingHorizontal: 4, marginBottom: 8 },
+  barText: { fontSize: 12.5, fontWeight: "bold" },
+  tocTitle: { fontSize: 11, marginBottom: 4 },
+  tocLine: { fontSize: 11, marginBottom: 7 },
+  summaryBlock: { flexDirection: "row", paddingVertical: 14, borderBottomWidth: 0.9, borderBottomColor: REPORT_INK, gap: 14 },
+  summaryHead: { fontSize: 11.5, fontWeight: "bold", marginBottom: 10 },
+  summaryText: { fontSize: 11.5, fontWeight: "bold", lineHeight: 1.3, textAlign: "justify", color: "#3d3a1e" },
+  event: { borderBottomWidth: 0.9, borderBottomColor: REPORT_INK, paddingTop: 8, paddingBottom: 3, marginBottom: 4 },
+  eventTitle: { fontSize: 10.2, fontWeight: "bold", marginBottom: 7 },
+  eventBody: { fontSize: 9, lineHeight: 1.32, textAlign: "justify" },
+  eventUrl: { fontSize: 8, color: REPORT_LINK, marginTop: 2 },
+  none: { fontSize: 10, fontStyle: "italic", marginTop: 6 },
 
-  eventTitle: { fontSize: 9.4, fontWeight: "bold" },
-  eventMeta: { fontSize: 7.8, fontStyle: "italic", color: "#4a442a", marginBottom: 1 },
-  eventBody: { fontSize: 8.4, lineHeight: 1.22, textAlign: "justify" },
-  eventUrl: { fontSize: 7.8, color: REPORT_LINK },
+  // Threat table
+  tTable: { borderTopWidth: 0.9, borderLeftWidth: 0.9, borderColor: REPORT_INK, marginBottom: 14 },
+  tRow: { flexDirection: "row" },
+  tCell: { borderRightWidth: 0.9, borderBottomWidth: 0.9, borderColor: REPORT_INK, fontSize: 10.5, fontWeight: "bold", textAlign: "center", paddingVertical: 3 },
+  pocCol: { flex: 1, paddingHorizontal: 22 },
+  pocHead: { fontSize: 10.5, fontWeight: "bold", marginBottom: 4 },
 
-  acroCol: { flex: 1 },
-  acroRow: { flexDirection: "row", fontSize: 8, paddingVertical: 1.4, borderBottomWidth: 0.4, borderBottomColor: "#aaa" },
+  // Acronyms
+  acroTable: { flexDirection: "row", borderTopWidth: 0.6, borderLeftWidth: 0.6, borderColor: REPORT_INK },
+  acroCol: { flex: 1, borderRightWidth: 0.6, borderColor: REPORT_INK },
+  acroRow: { fontSize: 8.2, paddingHorizontal: 3, paddingVertical: 1.6, borderBottomWidth: 0.6, borderColor: REPORT_INK },
 });
 
-const DAY_FMT = (day: string) => {
-  const [y, m, d] = day.split("-");
-  return `${d}/${m}/${y}`;
+const LEVEL_COLOR: Record<ThreatLevel, { bg: string; fg: string }> = {
+  LOW: { bg: "#008000", fg: "#ffffff" },
+  MODERATE: { bg: "#ffff00", fg: REPORT_INK },
+  HIGH: { bg: "#ff0000", fg: "#ffffff" },
+  CRITICAL: { bg: "#7f0000", fg: "#ffffff" },
 };
 
-function Footer({ title, period }: { title: string; period: string }) {
+const rank = (level: ThreatLevel) => THREAT_LEVELS.indexOf(level);
+const highest = (levels: ThreatLevel[]) => (levels.length ? levels.reduce((a, b) => (rank(b) > rank(a) ? b : a)) : null);
+
+/** The season's word for the cover, when the daily reports left it empty. */
+function seasonOf(day: string): string {
+  const month = Number(day.slice(5, 7));
+  if (month >= 11 || month <= 2) return "COLD";
+  if (month >= 5 && month <= 9) return "HOT";
+  return "SUNNY";
+}
+
+const MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "13–19 Nov 2026" (weekly), "01_31. OCTOBER 2026" (monthly), "01 SEPTEMBER–15 OCTOBER 2026" (others). */
+function coverPeriod(kind: PeriodKind, from: string, to: string): string {
+  const [fy, fm, fd] = from.split("-");
+  const [ty, tm, td] = to.split("-");
+  if (kind === "WEEKLY") {
+    return fm === tm ? `${fd}–${td} ${SHORT[+tm - 1]} ${ty}` : `${fd} ${SHORT[+fm - 1]}–${td} ${SHORT[+tm - 1]} ${ty}`;
+  }
+  if (kind === "MONTHLY") return `${fd}_${td}. ${MONTHS[+tm - 1]} ${ty}`;
+  return fy === ty
+    ? `${fd} ${MONTHS[+fm - 1]}–${td} ${MONTHS[+tm - 1]} ${ty}`
+    : `${fd} ${MONTHS[+fm - 1]} ${fy}–${td} ${MONTHS[+tm - 1]} ${ty}`;
+}
+
+function RunHead({ text }: { text: string }) {
   return (
-    <View style={styles.footer} fixed>
-      <Text>
-        {title} | {period}
-      </Text>
-      <Text render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
+    <Text style={styles.runHead} fixed>
+      {text}
+    </Text>
+  );
+}
+
+function Foot({ text }: { text: string }) {
+  return (
+    <Text style={styles.foot} fixed>
+      {text}
+    </Text>
+  );
+}
+
+/** Contact lines; a line with an @ is an email link. */
+function Lines({ text }: { text: string }) {
+  return (
+    <>
+      {text
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .map((line, i) =>
+          line.includes("@") ? (
+            <Link key={i} src={`mailto:${line.toLowerCase()}`} style={styles.mail}>
+              {line}
+            </Link>
+          ) : (
+            <Text key={i} style={styles.contactText}>
+              {line}
+            </Text>
+          ),
+        )}
+    </>
+  );
+}
+
+function Bar({ theme, children }: { theme: Theme; children: string }) {
+  return (
+    <View style={[styles.barRow, { backgroundColor: theme.bar }]} minPresenceAhead={60}>
+      <Text style={[styles.barText, { color: theme.barText, textDecoration: theme.underline ? "underline" : "none" }]}>{children}</Text>
     </View>
   );
 }
 
+function LogoCard({ logo, left, top }: { logo: Buffer; left: number; top: number }) {
+  return (
+    <>
+      <View style={[styles.logoShadow, { left: left + 4, top: top + 4 }]} />
+      <View style={[styles.logoCard, { left, top }]}>
+        {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
+        <Image src={logo} style={styles.logoImage} />
+      </View>
+    </>
+  );
+}
+
+const CITIES: { name: string; lng: number; lat: number }[] = [
+  { name: "Zakho", lng: 42.68, lat: 37.14 },
+  { name: "Duhok", lng: 42.99, lat: 36.87 },
+  { name: "Mosul", lng: 43.13, lat: 36.34 },
+  { name: "Erbil", lng: 44.01, lat: 36.19 },
+  { name: "Kirkuk", lng: 44.39, lat: 35.47 },
+  { name: "Sulaymaniyah", lng: 45.43, lat: 35.56 },
+  { name: "Baghdad", lng: 44.36, lat: 33.31 },
+  { name: "Basra", lng: 47.78, lat: 30.51 },
+];
+const TAN = ["#e9d6a4", "#dcc28b", "#cfae72", "#e3cb93", "#d6b87c"];
+
+/**
+ * The general summary's small maps: the Kurdistan Region in green on Iraq,
+ * or all of Iraq's governorates in tan — drawn, in place of the originals'
+ * pasted pictures.
+ */
+function OverviewMap({ mode, width, height }: { mode: "KURDISTAN" | "IRAQ"; width: number; height: number }) {
+  const border = iraqBorder.map(([lng, lat]) => ({ lng, lat }));
+  const frame =
+    mode === "KURDISTAN"
+      ? governorateShapes.filter((s) => KURDISTAN_GOVERNORATES.includes(s.key)).flatMap((s) => s.rings.flat()).map(([lng, lat]) => ({ lng, lat }))
+      : border;
+  const project = projector(fitBounds(frame, width, height), height);
+  const pts = (ring: [number, number][]) =>
+    ring.map(([lng, lat]) => { const { x, y } = project(lng, lat); return `${x.toFixed(1)},${y.toFixed(1)}`; }).join(" ");
+  const cities = CITIES.filter((c) => mode === "KURDISTAN" || ["Mosul", "Baghdad", "Basra"].includes(c.name))
+    .map((c) => ({ ...c, ...project(c.lng, c.lat) }))
+    .filter(({ x, y }) => x > 4 && x < width - 30 && y > 6 && y < height - 6);
+  return (
+    <View style={{ width, height, position: "relative", overflow: "hidden", borderWidth: 0.5, borderColor: "#b9b2a3" }}>
+      <Svg width={width} height={height}>
+        <Rect x={0} y={0} width={width} height={height} fill="#eef0ee" />
+        <Polygon points={pts(iraqBorder)} fill="#f8f6f0" stroke="#8d8576" strokeWidth={0.8} />
+        {governorateShapes.flatMap((shape, n) =>
+          shape.rings.map((ring, i) => {
+            const kri = KURDISTAN_GOVERNORATES.includes(shape.key);
+            const fill = mode === "KURDISTAN" ? (kri ? "#b5d98a" : "none") : TAN[n % TAN.length];
+            return <Polygon key={`${shape.key}-${i}`} points={pts(ring)} fill={fill} stroke={kri && mode === "KURDISTAN" ? "#5d8a32" : "#a8977a"} strokeWidth={0.6} />;
+          }),
+        )}
+        {cities.map((c) => (
+          <Circle key={c.name} cx={c.x} cy={c.y} r={1.8} fill={REPORT_INK} />
+        ))}
+      </Svg>
+      {cities.map((c) => (
+        <Text key={c.name} style={{ position: "absolute", left: c.x + 3, top: c.y - 4.5, fontSize: 6.5 }}>
+          {c.name}
+        </Text>
+      ))}
+      <Text style={{ position: "absolute", right: 6, bottom: 4, fontSize: mode === "IRAQ" ? 12 : 8, fontWeight: "bold", letterSpacing: 1.5, color: "#5b5034" }}>
+        {mode === "IRAQ" ? "IRAQ" : "IRAQI KURDISTAN"}
+      </Text>
+    </View>
+  );
+}
+
+function EventEntry({ item, withSources }: { item: ReportNewsItem; withSources: boolean }) {
+  return (
+    <View style={styles.event} wrap={false}>
+      <Text style={styles.eventTitle}>{item.title.trim().replace(/[.]?$/, ".")}</Text>
+      <Text style={styles.eventBody}>{item.body}</Text>
+      {withSources && item.url && (
+        <Link src={item.url} style={styles.eventUrl}>
+          {item.url}
+        </Link>
+      )}
+    </View>
+  );
+}
+
+function LevelCell({ level, width }: { level: ThreatLevel | null; width: string }) {
+  const color = level ? LEVEL_COLOR[level] : { bg: "#ffffff", fg: REPORT_INK };
+  return (
+    <Text style={[styles.tCell, { width, backgroundColor: color.bg, color: color.fg }]}>{level ? THREAT_LABEL[level] : "—"}</Text>
+  );
+}
+
 export function PeriodReportDocument(props: PeriodPdfProps) {
-  const { kind, from, to, events, client, withSources, logo, coverPhoto } = props;
+  const { kind, from, to, events, client, withSources, logo, coverPhoto, settings: cfg } = props;
+  const assessment = kind === "CUSTOM" || kind === "YEARLY";
+  const theme = assessment ? BLUE : GOLD;
   const title = PERIOD_TITLE[kind];
-  const period = periodLabel({ from, to });
+  const upper = title.toUpperCase();
+  const runHead = assessment
+    ? `HAREKAR GROUP   ---   ${upper}`
+    : `HAREKAR GROUP   ---   ${upper}   ---   AOR - KURDISTAN – IRAQ NORTH – IRAQ WIDE`;
+  const code = kind === "WEEKLY" ? "WSR" : kind === "MONTHLY" ? "MSR" : "";
+  const periodText = coverPeriod(kind, from, to);
+
   const items = events.map((e) => e.item);
   const dayOf = new Map(events.map((e) => [e.item, e.day]));
   const { sections, numbered } = orderReportEvents(items);
-  const mapped = numbered.map(({ number, item }) => ({ number, item, dateLabel: DAY_FMT(dayOf.get(item) ?? from) }));
-  const mapPages = chunkForCalloutMaps(mapped, 700);
-
-  // Summary figures.
-  const byRegion = sections.map((s) => ({ region: s.region, count: s.events.length }));
-  const typeCounts = new Map<string, number>();
-  for (const item of items) {
-    if (!item.classification || item.classification === "GENERAL") continue;
-    typeCounts.set(item.classification, (typeCounts.get(item.classification) ?? 0) + 1);
-  }
-  const topTypes = [...typeCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
-  const severity = { HIGH: 0, MEDIUM: 0, LOW: 0 };
-  for (const item of items) if (item.severity) severity[item.severity] += 1;
+  const mapped: MappedEvent[] = numbered.map(({ number, item }) => ({ number, item }));
+  const byRegion = new Map(sections.map((s) => [s.region, s.events]));
 
   const aor = client?.aorGovernorates ?? [];
-  const aorEvents = numbered.filter(({ item }) => placesOf(item).some((p) => p.governorate && aor.includes(p.governorate)));
+  const aorName = client?.aorName || "Kurdistan Region of Iraq";
+  const aorEvents = client ? numbered.filter(({ item }) => placesOf(item).some((p) => p.governorate && aor.includes(p.governorate))) : [];
+  const showAor = !assessment && Boolean(client);
 
-  const sectionsList = [
-    "Executive Summary",
-    "Events - Map",
-    "Events by Area",
-    "Area of Operations",
-    "Threat Levels",
-    "Emergency Numbers",
-    "Acronyms",
+  const risk = (keys: GovernorateKey[]) => highest(props.governorates.filter((g) => keys.includes(g.governorate)).map((g) => g.risk));
+  const kurdistan = props.kurdistanThreat;
+  const north = props.northThreat ?? props.iraqThreat;
+  const iraq = props.iraqThreat;
+  const political = {
+    kurdistan: (props.politicalKurdistan || cfg.cover.politicalKurdistan).toUpperCase(),
+    iraq: (props.politicalIraq || cfg.cover.politicalIraq).toUpperCase(),
+  };
+  const weather = (props.weather || seasonOf(to)).toUpperCase();
+
+  // Sections in the order and with the titles set in Report settings,
+  // numbered as in the originals. The AOR section needs a client, and only
+  // the Weekly and Monthly reports have one.
+  const order: SectionKey[] = (assessment ? cfg.sections.assessment : cfg.sections.standard)
+    .filter((sec) => sec.show && (sec.key !== "AOR" || showAor))
+    .map((sec) => sec.key);
+  const titleOf = (key: SectionKey) =>
+    key === "AOR" && client ? `${cfg.titles.AOR} (${client.name.toUpperCase()} / ${aorName.toUpperCase()})` : cfg.titles[key];
+  const toc = order.map(titleOf);
+  const no = (key: SectionKey) => `${order.indexOf(key) + 1}.0`;
+  // The risk assessment prints the POCs on its threat page when they are not a section of their own.
+  const pocsOnThreatPage = !order.includes("EMERGENCY");
+
+  // Threat-level table. Terrorism comes from the daily reports' levels; crime
+  // and political stand at the levels Harekar's own reports print.
+  const tt = cfg.threatTable;
+  type TRow = { label: string; terror: ThreatLevel | null; crime: ThreatLevel; politics: ThreatLevel };
+  const threatRows: TRow[] = [
+    assessment
+      ? { label: tt.cityLabel, terror: risk(["ERBIL"]) ?? kurdistan, crime: tt.city.crime, politics: tt.city.political }
+      : { label: `AOR ${aorName.toUpperCase()}`, terror: risk(aor) ?? kurdistan, crime: tt.aor.crime, politics: tt.aor.political },
+    { label: "KURDISTAN", terror: kurdistan, crime: tt.kurdistan.crime, politics: tt.kurdistan.political },
+    { label: tt.northLabel, terror: north, crime: tt.north.crime, politics: tt.north.political },
+    { label: "IRAQ WIDE", terror: iraq, crime: tt.iraq.crime, politics: tt.iraq.political },
   ];
-  const H = (n: number) => `${n}.0 ${sectionsList[n - 1].toUpperCase()}`;
 
-  const matrixGroups = REGION_GROUPS.map((group) => ({
-    group,
-    rows: GOVERNORATES.filter((g) => g.group === group)
-      .map(({ key }) => props.governorates.find((row) => row.governorate === key))
-      .filter((row): row is GovernorateRiskEntry => Boolean(row)),
-  })).filter((g) => g.rows.length > 0);
+  // Events map: one big map per page (weekly, monthly); otherwise one small
+  // map per week (custom dates) or month (yearly), three to a landscape page.
+  const SMALL_W = 260;
+  const SMALL_H = 430;
+  let smallMaps: { caption: string; events: MappedEvent[] }[] = [];
+  if (assessment) {
+    const groups = new Map<string, { caption: string; events: MappedEvent[] }>();
+    for (const event of mapped) {
+      const day = dayOf.get(event.item) ?? from;
+      const span = periodFor(kind === "YEARLY" ? "MONTHLY" : "WEEKLY", day)!;
+      const key = span.from;
+      // A week cut by the period's own start or end is shown as cut.
+      const shown = { from: span.from < from ? from : span.from, to: span.to > to ? to : span.to };
+      if (!groups.has(key)) groups.set(key, { caption: `Date: ${periodLabel(shown)}`, events: [] });
+      groups.get(key)!.events.push(event);
+    }
+    smallMaps = [...groups.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .flatMap(([, g]) => {
+        const chunks = chunkForCalloutMaps(g.events, SMALL_H, true);
+        return chunks.map((chunk, i) => ({ caption: chunks.length > 1 ? `${g.caption} (${i + 1}/${chunks.length})` : g.caption, events: chunk }));
+      });
+  }
+  const smallPages: (typeof smallMaps)[] = [];
+  for (let i = 0; i < smallMaps.length; i += 3) smallPages.push(smallMaps.slice(i, i + 3));
+  const bigMaps = assessment ? [] : chunkForCalloutMaps(mapped, 690);
 
-  const threatRows: [string, ThreatLevel | null][] = [
-    ["Kurdistan Region of Iraq", props.kurdistanThreat],
-    ...(kind === "CUSTOM" ? ([["North Iraq", props.northThreat]] as [string, ThreatLevel | null][]) : []),
-    ["Iraq Wide", props.iraqThreat],
-  ];
+  const headlineColor = assessment ? "#0070c0" : REPORT_INK;
+  const coverTitle = assessment ? `${upper}\n(${periodText})` : `${title} (${code} – ${periodText})`;
+
+  const bar = (key: SectionKey) => <Bar theme={theme}>{`${no(key)} ${cfg.titles[key]}`}</Bar>;
+
+  const pocs = (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 18 }}>
+      {cfg.contacts.offices.map((office, i) => (
+        <View key={i} style={[styles.pocCol, { flexBasis: "50%", flexGrow: 0, marginBottom: 12 }]} wrap={false}>
+          {office.title && <Text style={styles.pocHead}>{office.title}</Text>}
+          <Lines text={office.lines} />
+        </View>
+      ))}
+      {client && (
+        <View style={[styles.pocCol, { flexBasis: "50%", flexGrow: 0 }]} wrap={false}>
+          <Text style={styles.pocHead}>{client.name.toUpperCase()} — SECURITY EMERGENCY #</Text>
+          <Text style={styles.contactText}>{client.emergencyNumbers || "—"}</Text>
+        </View>
+      )}
+    </View>
+  );
+
+  const regionSection = (key: SectionKey, region: ReportRegion) => {
+    const list = byRegion.get(region) ?? [];
+    return (
+      <Page size="A4" style={styles.page}>
+        <RunHead text={runHead} />
+        {bar(key)}
+        {list.length === 0 && <Text style={styles.none}>No significant events were recorded in this area during the period.</Text>}
+        {list.map(({ item, number }) => (
+          <EventEntry key={number} item={item} withSources={withSources} />
+        ))}
+        <Foot text={cfg.footer} />
+      </Page>
+    );
+  };
+
+  function renderSection(key: SectionKey) {
+    switch (key) {
+      case "SUMMARY":
+        return (
+          <Page size="A4" style={styles.page}>
+            <RunHead text={runHead} />
+            {bar("SUMMARY")}
+            {[
+              {
+                id: "k",
+                head: "SECURITY SITUATION KURDISTAN",
+                text: kurdistan && rank(kurdistan) >= 2 ? cfg.summary.kurdistanHigh : cfg.summary.kurdistan,
+                map: <OverviewMap mode="KURDISTAN" width={232} height={152} />,
+              },
+              {
+                id: "i",
+                head: "SECURITY SITUATION IRAQ WIDE",
+                text: cfg.summary.iraq,
+                map: <OverviewMap mode="IRAQ" width={232} height={152} />,
+              },
+              ...(showAor
+                ? [
+                    {
+                      id: "a",
+                      head: "SECURITY SITUATION AREA OF OPERATIONS",
+                      text: fillAorSummary(cfg.summary.aor, client!.name, aorName, aorEvents.length),
+                      map: (
+                        <AorMap
+                          governorates={aor}
+                          items={aorEvents.map((e) => e.item)}
+                          area={client?.aorArea}
+                          name={client?.aorName}
+                          width={236}
+                          height={160}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+            ]
+              .filter((block) => block.text.trim())
+              .map((block) => (
+                <View key={block.id} style={styles.summaryBlock} wrap={false}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.summaryHead, { color: assessment && block.id === "i" ? "#0070c0" : "#3d3a1e" }]}>{block.head}</Text>
+                    <Text style={styles.summaryText}>{block.text}</Text>
+                  </View>
+                  <View style={{ width: block.id === "a" ? 236 : 232, overflow: "hidden" }}>{block.map}</View>
+                </View>
+              ))}
+            <Foot text={cfg.footer} />
+          </Page>
+        );
+      case "MAP":
+        return assessment
+          ? (smallPages.length > 0 ? smallPages : [[]]).map((page, i) => (
+              <Page key={`map-${i}`} size="A4" orientation="landscape" style={styles.landscape}>
+                <RunHead text={runHead} />
+                {i === 0 && <Bar theme={theme}>{`${no("MAP")}            ${cfg.titles.MAP}`}</Bar>}
+                {page.length === 0 ? (
+                  <Text style={styles.none}>No events with a location in this period.</Text>
+                ) : (
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    {page.map((m, k) => (
+                      <View key={k} style={{ borderWidth: 0.9, borderColor: "#555" }}>
+                        <CalloutMap events={m.events} width={SMALL_W} height={SMALL_H} compact caption={m.caption} />
+                      </View>
+                    ))}
+                  </View>
+                )}
+                <Foot text={cfg.footer} />
+              </Page>
+            ))
+          : (bigMaps.length > 0 ? bigMaps : [[]]).map((chunk, i) => (
+              <Page key={`map-${i}`} size="A4" style={styles.page}>
+                <RunHead text={runHead} />
+                <Bar theme={theme}>{`${no("MAP")} ${cfg.titles.MAP}${bigMaps.length > 1 ? ` (${i + 1}/${bigMaps.length})` : ""}`}</Bar>
+                {chunk.length > 0 ? (
+                  <CalloutMap events={chunk} width={539} height={690} />
+                ) : (
+                  <Text style={styles.none}>No events with a location in this period.</Text>
+                )}
+                <Foot text={cfg.footer} />
+              </Page>
+            ));
+      case "KURDISTAN":
+        return regionSection("KURDISTAN", "KURDISTAN_REGION");
+      case "NORTH":
+        return regionSection("NORTH", "IRAQ_NORTH");
+      case "WIDE":
+        return regionSection("WIDE", "IRAQ_WIDE");
+      case "AOR":
+        return (
+          <Page size="A4" style={styles.page}>
+            <RunHead text={runHead} />
+            <Bar theme={theme}>{`${no("AOR")} ${titleOf("AOR")}`}</Bar>
+            {aorEvents.length === 0 && (
+              <Text style={styles.none}>No significant events were recorded in the area of operations during the period.</Text>
+            )}
+            {aorEvents.map(({ item, number }) => (
+              <EventEntry key={number} item={item} withSources={withSources} />
+            ))}
+            <Foot text={cfg.footer} />
+          </Page>
+        );
+      case "THREAT": {
+        // In the originals the POCs follow the threat table on the same page.
+        const next = order[order.indexOf("THREAT") + 1];
+        return (
+          <Page size="A4" style={styles.page}>
+            <RunHead text={runHead} />
+            {bar("THREAT")}
+            <View style={styles.tTable}>
+              <View style={styles.tRow}>
+                {["REGION", "TERRORISM", "CRIME", "POLITICAL"].map((h, i) => (
+                  <Text key={h} style={[styles.tCell, { width: i === 0 ? "34%" : "22%", backgroundColor: "#bfbfbf", color: "#3d3a1e" }]}>
+                    {h}
+                  </Text>
+                ))}
+              </View>
+              {threatRows.map((row) => (
+                <View key={row.label} style={styles.tRow}>
+                  <Text style={[styles.tCell, { width: "34%", textAlign: assessment ? "center" : "left", paddingLeft: 4, color: "#3d3a1e" }]}>
+                    {row.label}
+                  </Text>
+                  <LevelCell level={row.terror} width="22%" />
+                  <LevelCell level={row.crime} width="22%" />
+                  <LevelCell level={row.politics} width="22%" />
+                </View>
+              ))}
+            </View>
+            <View style={[styles.rule, { marginBottom: 14 }]} />
+            {next === "EMERGENCY" && bar("EMERGENCY")}
+            {(next === "EMERGENCY" || pocsOnThreatPage) && pocs}
+            <Foot text={cfg.footer} />
+          </Page>
+        );
+      }
+      case "EMERGENCY":
+        // Already printed under the threat table when it comes straight after it.
+        if (order[order.indexOf("EMERGENCY") - 1] === "THREAT") return null;
+        return (
+          <Page size="A4" style={styles.page}>
+            <RunHead text={runHead} />
+            {bar("EMERGENCY")}
+            {pocs}
+            <Foot text={cfg.footer} />
+          </Page>
+        );
+      case "ACRONYMS":
+        return (
+          <Page size="A4" style={styles.page}>
+            <RunHead text={runHead} />
+            {bar("ACRONYMS")}
+            <View style={styles.acroTable}>
+              {ACRONYM_COLUMNS.map((column, i) => (
+                <View key={i} style={styles.acroCol}>
+                  {column.map((entry) => (
+                    <Text key={entry.term} style={styles.acroRow}>
+                      <Text style={styles.bold}>{entry.term}</Text> - {entry.definition}
+                    </Text>
+                  ))}
+                </View>
+              ))}
+            </View>
+            <Foot text={cfg.footer} />
+          </Page>
+        );
+    }
+  }
 
   return (
-    <Document title={`${title} — ${period}`} author="Harekar For Private Guarding">
+    <Document title={`${title} — ${periodLabel({ from, to })}`} author="Harekar For Private Guarding">
       {/* ---- cover ---- */}
-      <Page size="A4" style={styles.cover}>
-        <View style={styles.logoShadow} />
-        <View style={styles.logoCard}>
-          {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
-          <Image src={logo} style={styles.logoImage} />
-        </View>
-        {client?.logo && (
-          <View style={styles.clientLogoBox}>
-            {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
-            <Image src={client.logo} style={styles.clientLogo} />
-          </View>
-        )}
-        <View style={styles.coverTitleBlock}>
-          <Text style={styles.coverTitle}>{title}</Text>
-          {client && <Text style={styles.coverLine}>{client.name}{client.aorName ? ` — ${client.aorName}` : ""}</Text>}
-          <Text style={styles.coverLine}>Harekar For Private Guarding</Text>
-          <Text style={styles.coverLine}>Reporting Period: {period}</Text>
+      <Page size="A4" style={{ fontFamily: REPORT_FONT, color: REPORT_INK, position: "relative" }}>
+        <RunHead text={runHead} />
+        <LogoCard logo={logo} left={assessment ? 352 : 318} top={44} />
+        <Text
+          style={[
+            styles.coverTitle,
+            assessment ? { color: headlineColor, fontWeight: "bold", textDecoration: "underline", fontSize: 11 } : {},
+          ]}
+        >
+          {assessment ? coverTitle : (
+            <>
+              {title} <Text style={styles.bold}>({code} – {periodText})</Text>
+            </>
+          )}
+        </Text>
+
+        <View style={[styles.coverLeft, { top: 168 }]}>
+          <Text style={[styles.hl, { color: headlineColor, fontSize: assessment ? 12.5 : 10.5 }]}>SECURITY HIGHLIGHTS</Text>
+          <Text style={styles.hlLine}>
+            KURDISTAN THREAT LEVEL: <Text style={styles.bold}>{kurdistan ? THREAT_LABEL[kurdistan] : "—"}</Text>
+          </Text>
+          {assessment && (
+            <Text style={styles.hlLine}>
+              NORTH IRAQ THREAT LEVEL:{" "}
+              <Text style={[styles.bold, north && rank(north) >= 2 ? { color: RED } : {}]}>{north ? THREAT_LABEL[north] : "—"}</Text>
+            </Text>
+          )}
+          <Text style={[styles.hlLine, { marginBottom: 18 }]}>
+            IRAQ WIDE THREAT LEVEL:{" "}
+            <Text style={[styles.bold, assessment && iraq && rank(iraq) >= 2 ? { color: RED } : {}]}>{iraq ? THREAT_LABEL[iraq] : "—"}</Text>
+          </Text>
+          <Text style={[styles.hl, { color: headlineColor, fontSize: assessment ? 12.5 : 10.5 }]}>POLITICAL HIGHLIGHTS:</Text>
+          <Text style={styles.hlLine}>
+            POLITICAL SITUATION KURDISTAN: <Text style={styles.bold}>{political.kurdistan}</Text>
+          </Text>
+          <Text style={[styles.hlLine, { marginBottom: 16 }]}>
+            POLITICAL SITUATION IRAQ WIDE: <Text style={styles.bold}>{political.iraq}</Text>
+          </Text>
+          <Text style={styles.hlLine}>
+            WEATHER CONDITIONS: <Text style={styles.bold}>{weather}</Text>
+          </Text>
         </View>
         {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
-        <Image src={coverPhoto} style={styles.coverPhoto} />
-        <View style={styles.coverPosture}>
-          {threatRows.map(([label, level]) => (
-            <Text key={label} style={styles.postureLine}>
-              {label.toUpperCase()} THREAT LEVEL: <Text style={styles.bold}>{level ? THREAT_LABEL[level] : "—"}</Text>
-            </Text>
-          ))}
+        <Image src={coverPhoto} style={[styles.coverPhoto, assessment ? { top: 172, height: 210 } : {}]} />
+        <View style={[styles.coverRule, { top: 392 }]} />
+
+        <View style={[styles.coverLeft, { top: 410, left: 28 }]}>
+          {assessment ? (
+            <>
+              <Text style={[styles.hl, { color: headlineColor, fontSize: 12.5, marginBottom: 22 }]}>KURDISTAN REGION THREAT LEVEL:</Text>
+              <Text style={[styles.hlLine, { marginBottom: 18 }]}>
+                TERRORIST THREATS: <Text style={styles.bold}>{kurdistan ? THREAT_LABEL[kurdistan] : "—"}</Text>
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text style={[styles.hl, { marginBottom: 2 }]}>AOR</Text>
+              <Text style={[styles.hl, { marginBottom: 22 }]}>{aorName.toUpperCase()}</Text>
+              <Text style={[styles.hlLine, { marginBottom: 18 }]}>
+                AREA TERRORIST THREATS: <Text style={styles.bold}>{THREAT_LABEL[risk(aor) ?? kurdistan ?? "MODERATE"]}</Text>
+              </Text>
+            </>
+          )}
+          <Text style={[styles.hlLine, { marginBottom: 18 }]}>
+            {assessment ? "" : "AREA "}CRIME ACTIVITIES: <Text style={styles.bold}>{cfg.cover.crime.toUpperCase()}</Text>
+          </Text>
+          <Text style={[styles.hlLine, { marginBottom: 18 }]}>
+            LOCAL COMMUNITY ISSUES / COMPLAINS: <Text style={styles.bold}>{cfg.cover.community.toUpperCase()}</Text>
+          </Text>
+          <Text style={styles.hlLine}>
+            ROUTES TO{assessment ? "" : " AREA"}: IN – OUT: <Text style={styles.bold}>{cfg.cover.routes.toUpperCase()}</Text>
+          </Text>
         </View>
+        {!assessment && (
+          <View style={styles.aorMapBox}>
+            <AorMap governorates={aor} items={aorEvents.map((e) => e.item)} area={client?.aorArea} name={client?.aorName} />
+          </View>
+        )}
+        {assessment && client?.logo && (
+          // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>
+          <Image src={client.logo} style={{ position: "absolute", left: 330, top: 440, width: 200, height: 110, objectFit: "contain" }} />
+        )}
+        <View style={[styles.coverRule, { top: 618 }]} />
+
+        <View style={{ position: "absolute", left: 22, top: 632, width: 240 }}>
+          {client?.logo && (
+            // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>
+            <Image src={client.logo} style={styles.clientLogo} />
+          )}
+          <Text style={[styles.contactText, { marginTop: client?.logo ? 0 : 52 }]}>SECURITY EMERGENCY #</Text>
+          {client?.emergencyNumbers && <Text style={styles.contactText}>{client.emergencyNumbers}</Text>}
+        </View>
+        <View style={{ position: "absolute", right: 28, top: 632, width: 240, alignItems: "flex-end" }}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
+          <Image src={logo} style={styles.smallLogo} />
+          <Text style={styles.contactText}>SECURITY EMERGENCY #</Text>
+          <Text style={styles.contactText}>{cfg.contacts.emergency}</Text>
+          <Lines text={cfg.contacts.emails} />
+        </View>
+        <Foot text={cfg.footer} />
       </Page>
 
       {/* ---- contents ---- */}
       <Page size="A4" style={styles.page}>
-        <Text style={styles.h1}>TABLE OF CONTENTS</Text>
-        {sectionsList.map((name, i) => (
-          <View key={name} style={styles.tocRow}>
-            <Text style={styles.tocNo}>{i + 1}.0</Text>
-            <Text>{name}</Text>
-          </View>
+        <RunHead text={runHead} />
+        <Text style={[styles.tocTitle, styles.bold]}>TABLE OF CONTENTS</Text>
+        <View style={[styles.rule, { width: 300, marginBottom: 12 }]} />
+        {toc.map((name, i) => (
+          <Text key={name} style={styles.tocLine}>
+            {i + 1}.0 {name}
+          </Text>
         ))}
-        <Footer title={title} period={period} />
+        <View style={[styles.rule, { width: 300, marginTop: 4 }]} />
+        <Foot text={cfg.footer} />
       </Page>
 
-      {/* ---- 1.0 summary ---- */}
-      <Page size="A4" style={styles.page}>
-        <Text style={styles.h1}>{H(1)}</Text>
-        <Text style={styles.p}>
-          During the reporting period ({period}), Harekar recorded {items.length} event{items.length === 1 ? "" : "s"}
-          {byRegion.length > 0 ? ": " : "."}
-          {byRegion.map((r, i) => `${r.count} in ${REPORT_REGION_HEADING[r.region]}${i < byRegion.length - 1 ? ", " : "."}`).join("")}
-        </Text>
-        {topTypes.length > 0 && (
-          <Text style={styles.p}>
-            The most reported event types were {topTypes.map(([t, n]) => `${CLASSIFICATION_LABEL[t as keyof typeof CLASSIFICATION_LABEL] ?? t} (${n})`).join(", ")}.
-          </Text>
-        )}
-        <Text style={styles.p}>
-          By severity: {severity.HIGH} high, {severity.MEDIUM} medium and {severity.LOW} low.
-        </Text>
-        <Text style={styles.p}>
-          Threat levels at the end of the period:{" "}
-          {threatRows.map(([label, level]) => `${label} ${level ? THREAT_LABEL[level] : "—"}`).join("; ")}.
-        </Text>
-        <Footer title={title} period={period} />
-      </Page>
-
-      {/* ---- 2.0 events map ---- */}
-      {(mapPages.length > 0 ? mapPages : [[]]).map((chunk, i) => (
-        <Page key={`map-${i}`} size="A4" style={styles.page}>
-          <Text style={styles.h1}>
-            {H(2)}
-            {mapPages.length > 1 ? ` (${i + 1}/${mapPages.length})` : ""}
-          </Text>
-          {chunk.length > 0 ? (
-            <CalloutMap events={chunk} width={539} height={700} />
-          ) : (
-            <Text style={styles.p}>No events with a location in this period.</Text>
-          )}
-          <Footer title={title} period={period} />
-        </Page>
+      {order.map((key) => (
+        <Fragment key={key}>{renderSection(key)}</Fragment>
       ))}
-
-      {/* ---- 3.0 events by area ---- */}
-      <Page size="A4" style={styles.page}>
-        <Text style={styles.h1}>{H(3)}</Text>
-        {sections.length === 0 && <Text style={styles.p}>No events were recorded in this period.</Text>}
-        <View style={reportStyles.table}>
-          {sections.map(({ region, events: regionEvents }) => (
-            <View key={region}>
-              <HeadRow>{REPORT_REGION_HEADING[region]}</HeadRow>
-              {regionEvents.map(({ item, number }) => {
-                const meta = [locationLine(item), item.classification ? CLASSIFICATION_LABEL[item.classification] : null]
-                  .filter(Boolean)
-                  .join(" · ");
-                return (
-                  <Row key={number} label={DAY_FMT(dayOf.get(item) ?? from).slice(0, 5)}>
-                    <View wrap={false}>
-                      <Text style={styles.eventTitle}>
-                        {number}. {item.title}
-                      </Text>
-                      {meta && <Text style={styles.eventMeta}>{meta}</Text>}
-                      <Text style={styles.eventBody}>{item.body}</Text>
-                      {withSources && item.url && (
-                        <Link src={item.url} style={styles.eventUrl}>
-                          {item.url}
-                        </Link>
-                      )}
-                    </View>
-                  </Row>
-                );
-              })}
-            </View>
-          ))}
-          <Row label="">
-            <Contact />
-          </Row>
-        </View>
-        <Footer title={title} period={period} />
-      </Page>
-
-      {/* ---- 4.0 area of operations ---- */}
-      <Page size="A4" style={styles.page}>
-        <Text style={styles.h1}>{H(4)}</Text>
-        {client ? (
-          <>
-            <Text style={styles.h2}>{client.aorName || client.name}</Text>
-            <View style={{ borderWidth: 0.9, borderColor: REPORT_INK, width: 302, marginBottom: 8 }}>
-              <AorMap governorates={aor} items={aorEvents.map((e) => e.item)} />
-            </View>
-            <Text style={styles.p}>
-              {aorEvents.length} of the period&apos;s events were inside the area of operations.
-            </Text>
-            {aorEvents.map(({ item, number }) => (
-              <Text key={number} style={styles.p}>
-                {number}. {item.title} ({DAY_FMT(dayOf.get(item) ?? from)}, {locationLine(item)})
-              </Text>
-            ))}
-          </>
-        ) : (
-          <Text style={styles.p}>No client was chosen for this export, so no area of operations is shown.</Text>
-        )}
-        <Footer title={title} period={period} />
-      </Page>
-
-      {/* ---- 5.0 threat levels ---- */}
-      <Page size="A4" style={styles.page}>
-        <Text style={styles.h1}>{H(5)}</Text>
-        <View style={styles.table}>
-          {threatRows.map(([label, level]) => (
-            <View key={label} style={styles.tr}>
-              <Text style={[styles.th, { width: "60%" }]}>{label}</Text>
-              <Text style={[styles.td, { width: "40%", fontWeight: "bold" }]}>{level ? THREAT_LABEL[level] : "—"}</Text>
-            </View>
-          ))}
-        </View>
-        {matrixGroups.length > 0 && (
-          <>
-            <Text style={styles.h2}>Governorate risk (latest report in the period)</Text>
-            {matrixGroups.map(({ group, rows }) => (
-              <View key={group} wrap={false} style={{ marginBottom: 6 }}>
-                <Text style={reportStyles.matrixGroup}>{REGION_GROUP_LABEL[group]}</Text>
-                {rows.map((row) => (
-                  <View key={row.governorate} style={reportStyles.matrixRow}>
-                    <Text style={reportStyles.colGov}>{GOVERNORATE_LABEL[row.governorate]}</Text>
-                    <Text style={reportStyles.colRisk}>{THREAT_LABEL[row.risk]}</Text>
-                    <Text style={reportStyles.colTrend}>{TREND_LABEL[row.trend]}</Text>
-                    <Text style={reportStyles.colDriver}>{row.driver}</Text>
-                  </View>
-                ))}
-              </View>
-            ))}
-          </>
-        )}
-        <Footer title={title} period={period} />
-      </Page>
-
-      {/* ---- 6.0 emergency numbers, 7.0 acronyms ---- */}
-      <Page size="A4" style={styles.page}>
-        <Text style={styles.h1}>{H(6)}</Text>
-        <View style={styles.table}>
-          {[
-            ["Harekar Security Operations", "07504457862 – 07504580092"],
-            ...(client ? [[`${client.name} — emergency`, client.emergencyNumbers || "—"]] : []),
-            ["Police", "104"],
-            ["Ambulance", "122"],
-            ["Civil Defence / Fire", "115"],
-          ].map(([label, number]) => (
-            <View key={label} style={styles.tr}>
-              <Text style={[styles.th, { width: "60%" }]}>{label}</Text>
-              <Text style={[styles.td, { width: "40%" }]}>{number}</Text>
-            </View>
-          ))}
-        </View>
-        <Text style={[styles.h1, { marginTop: 18 }]}>{H(7)}</Text>
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          {ACRONYM_COLUMNS.map((column, i) => (
-            <View key={i} style={styles.acroCol}>
-              {column.map((entry) => (
-                <View key={entry.term} style={styles.acroRow}>
-                  <Text style={styles.bold}>{entry.term}</Text>
-                  <Text> - {entry.definition}</Text>
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-        <Footer title={title} period={period} />
-      </Page>
     </Document>
   );
 }
-

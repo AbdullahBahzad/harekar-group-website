@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import Panel from "@/components/admin/Panel";
 import { deleteReportClient, importWebsiteClients, saveReportClient } from "@/app/[locale]/admin/sources/client-actions";
 import { GOVERNORATES } from "@/lib/report-shape";
+import type { AorArea } from "@/lib/aor-area";
+import AorAreaDrawer from "@/components/admin/AorAreaDrawer";
 
 export type ReportClientRow = {
   id: string;
@@ -13,6 +15,7 @@ export type ReportClientRow = {
   emergencyNumbers: string | null;
   aorName: string | null;
   aorGovernorates: string[];
+  aorArea: AorArea | null;
   updatedAt: string;
 };
 
@@ -77,7 +80,12 @@ export default function ReportClientsPanel({ clients }: { clients: ReportClientR
                 <div className="min-w-0 flex-1 text-xs">
                   <p className="text-bone text-sm font-medium">{client.name}</p>
                   {client.emergencyNumbers && <p className="text-bone/60">{t("emergencyShort")}: {client.emergencyNumbers}</p>}
-                  {client.aorName && <p className="text-bone/60">{t("aorShort")}: {client.aorName}</p>}
+                  {client.aorName && (
+                    <p className="text-bone/60">
+                      {t("aorShort")}: {client.aorName}
+                      {client.aorArea ? ` · ${t("area.drawn")}` : ""}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -240,6 +248,8 @@ function ClientForm({ client, onDone }: { client?: ReportClientRow; onDone: () =
           ))}
         </div>
       </fieldset>
+
+      <AorAreaDrawer initial={client?.aorArea ?? null} />
 
       {error && <p className="text-status-critical text-xs">{error}</p>}
 

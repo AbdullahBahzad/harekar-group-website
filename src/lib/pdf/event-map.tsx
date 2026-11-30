@@ -58,9 +58,12 @@ export function fitBounds(points: { lat: number; lng: number }[], width: number,
   const cLon = (Math.min(...lngs) + Math.max(...lngs)) / 2;
   const fullLat = IRAQ_BOUNDS.maxLat - IRAQ_BOUNDS.minLat;
   if (spanLat >= fullLat) {
-    // Nationwide: show all of Iraq, centred.
+    // Nationwide: show all of Iraq, centred — its full height and full
+    // width, so a tall narrow map does not cut off Basra or Anbar.
     spanLat = fullLat + 0.4;
-    spanLon = (spanLat * aspect) / k;
+    spanLon = IRAQ_BOUNDS.maxLon - IRAQ_BOUNDS.minLon + 0.4;
+    if ((spanLon * k) / spanLat < aspect) spanLon = (spanLat * aspect) / k;
+    else spanLat = (spanLon * k) / aspect;
     const lon0 = (IRAQ_BOUNDS.minLon + IRAQ_BOUNDS.maxLon) / 2;
     const lat0 = (IRAQ_BOUNDS.minLat + IRAQ_BOUNDS.maxLat) / 2;
     return {

@@ -4,9 +4,7 @@
  * `YYYY-MM-DD` strings, all in UTC so a day never shifts with the viewer's
  * time zone.
  *
- * Week = Saturday to Friday — the rule agreed on 11 Nov 2026. (The client's
- * 28 Nov request shows Sunday to Saturday in one picture; until they confirm,
- * this one constant is the only thing to change.)
+ * Week = Saturday to Friday, confirmed by the client on 29 Nov 2026.
  */
 
 export const PERIOD_KINDS = ["WEEKLY", "MONTHLY", "YEARLY", "CUSTOM"] as const;

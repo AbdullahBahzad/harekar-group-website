@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { Font, renderToBuffer } from "@react-pdf/renderer";
 import { ReportDocument, type ReportPdfItem } from "./report-document";
+import { loadCoverPhoto } from "@/lib/report-settings-store";
 import type { GovernorateRiskEntry, ThreatLevel } from "@/lib/report-shape";
 
 /*
@@ -67,8 +68,9 @@ function formatCoverDate(date: Date): string {
 
 /** Harekar's logo and the cover photo, for any report document. */
 export async function readReportAssets(): Promise<{ logo: Buffer; coverPhoto: Buffer }> {
-  const [logo, coverPhoto] = await Promise.all([readFile(LOGO_PATH), readFile(COVER_PHOTO_PATH)]);
-  return { logo, coverPhoto };
+  // The photo uploaded in Report settings, otherwise the template's own.
+  const [logo, uploaded] = await Promise.all([readFile(LOGO_PATH), loadCoverPhoto()]);
+  return { logo, coverPhoto: uploaded?.data ?? (await readFile(COVER_PHOTO_PATH)) };
 }
 
 export { formatCoverDate };
@@ -76,10 +78,7 @@ export { formatCoverDate };
 export async function renderReportPdf(
   report: RenderReportPdfInput,
 ): Promise<Buffer> {
-  const [logo, coverPhoto] = await Promise.all([
-    readFile(LOGO_PATH),
-    readFile(COVER_PHOTO_PATH),
-  ]);
+  const { logo, coverPhoto } = await readReportAssets();
 
   return renderToBuffer(
     ReportDocument({

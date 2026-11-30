@@ -19,41 +19,46 @@ import { GOVERNORATE_LABEL } from "./report-labels";
  * long period across several map pages.
  */
 
-const BOX_W = 150;
-const GAP = 4;
 const RED = "#e3342f";
 const FONT = "Caladea";
-/** Average width of a bold 6.8pt Caladea character, for estimating box height. */
-const CHAR_W = 3.35;
-const LINE_H = 8.4;
+
+/**
+ * Box sizes: the full-page map, and the compact one of the six-week and
+ * yearly reports, where three small maps (one per week or month) share a
+ * landscape page as in Harekar's own risk assessment.
+ */
+type Dims = { boxW: number; gap: number; font: number; charW: number; lineH: number; place: number; gov: number; edge: number };
+const FULL: Dims = { boxW: 150, gap: 4, font: 6.8, charW: 3.35, lineH: 8.4, place: 9, gov: 6.5, edge: 40 };
+const COMPACT: Dims = { boxW: 78, gap: 2.5, font: 4.6, charW: 2.27, lineH: 5.7, place: 6.5, gov: 4.8, edge: 14 };
+const dimsOf = (compact?: boolean) => (compact ? COMPACT : FULL);
 
 const styles = StyleSheet.create({
   frame: { position: "relative", overflow: "hidden", borderWidth: 0.75, borderColor: "#b9b2a3" },
   box: {
     position: "absolute",
-    width: BOX_W,
     backgroundColor: "#ffffff",
     borderWidth: 0.9,
     borderColor: "#1a1712",
     paddingHorizontal: 4,
     paddingVertical: 2.5,
   },
-  boxText: { fontFamily: FONT, fontSize: 6.8, fontWeight: "bold", lineHeight: 1.2, textAlign: "justify" },
-  placeLabel: { position: "absolute", fontFamily: FONT, fontSize: 9, color: "#3d3a33" },
+  boxText: { fontFamily: FONT, fontWeight: "bold", lineHeight: 1.2, textAlign: "justify" },
+  caption: { position: "absolute", top: 3, right: 6, fontFamily: FONT, color: "#6f675a" },
+  placeLabel: { position: "absolute", fontFamily: FONT, color: "#3d3a33" },
   govLabel: {
     position: "absolute",
     fontFamily: FONT,
-    fontSize: 6.5,
     color: "#9a917f",
     textTransform: "uppercase",
     letterSpacing: 0.6,
   },
 });
 
-function boxHeight(text: string): number {
-  const perLine = Math.floor((BOX_W - 8) / CHAR_W);
+function boxHeight(text: string, d: Dims): number {
+  const pad = d === COMPACT ? 4 : 8;
+  const perLine = Math.floor((d.boxW - pad) / d.charW);
   const lines = Math.max(1, Math.ceil(text.length / perLine));
-  return lines * LINE_H + 5;
+  return lines * d.lineH + (d === COMPACT ? 3 : 5);
 }
 
 type Placed = MappedEvent & { lat: number; lng: number; place: string };
@@ -68,14 +73,15 @@ function placedOf(events: MappedEvent[]): Placed[] {
 }
 
 /** Splits events into groups that each fit on one map (two full columns of boxes). */
-export function chunkForCalloutMaps(events: MappedEvent[], height: number): MappedEvent[][] {
+export function chunkForCalloutMaps(events: MappedEvent[], height: number, compact?: boolean): MappedEvent[][] {
+  const d = dimsOf(compact);
   const placed = placedOf(events);
   const chunks: MappedEvent[][] = [];
   let current: MappedEvent[] = [];
   let used = 0;
   const capacity = 2 * (height - 16);
   for (const event of placed) {
-    const h = boxHeight(event.item.title) + GAP;
+    const h = boxHeight(event.item.title, d) + d.gap;
     if (current.length > 0 && used + h > capacity) {
       chunks.push(current);
       current = [];
@@ -89,28 +95,45 @@ export function chunkForCalloutMaps(events: MappedEvent[], height: number): Mapp
 }
 
 /** Spreads boxes down a column near their anchors' heights, without overlap. */
-function stack(items: { anchorY: number; h: number }[], height: number): number[] {
-  const total = items.reduce((sum, it) => sum + it.h + GAP, -GAP);
+function stack(items: { anchorY: number; h: number }[], height: number, gap: number): number[] {
+  const total = items.reduce((sum, it) => sum + it.h + gap, -gap);
   const mean = items.reduce((sum, it) => sum + it.anchorY, 0) / Math.max(items.length, 1);
   let y = Math.min(Math.max(8, mean - total / 2), Math.max(8, height - 8 - total));
   return items.map((it) => {
     const top = y;
-    y += it.h + GAP;
+    y += it.h + gap;
     return top;
   });
 }
 
-export function CalloutMap({ events, width, height }: { events: MappedEvent[]; width: number; height: number }) {
+export function CalloutMap({
+  events,
+  width,
+  height,
+  compact,
+  caption,
+}: {
+  events: MappedEvent[];
+  width: number;
+  height: number;
+  /** Small boxes and type, for three maps to a page. */
+  compact?: boolean;
+  /** A line printed at the map's top edge, such as the week it covers. */
+  caption?: string;
+}) {
+  const d = dimsOf(compact);
+  const BOX_W = d.boxW;
+  const GAP = d.gap;
   const placed = placedOf(events);
   if (placed.length === 0) return null;
 
-  const heights = placed.map((e) => boxHeight(e.item.title));
+  const heights = placed.map((e) => boxHeight(e.item.title, d));
   const needed = heights.reduce((sum, h) => sum + h + GAP, 0);
   const twoColumns = needed > height - 16;
 
   // The map is fitted to the space the box columns leave free.
-  const left = BOX_W + 40;
-  const right = twoColumns ? BOX_W + 40 : 24;
+  const left = BOX_W + d.edge;
+  const right = twoColumns ? BOX_W + d.edge : d.edge * 0.6;
   const innerW = width - left - right;
   const bounds = fitBounds(placed, innerW, height);
   const projectInner = projector(bounds, height);
@@ -131,8 +154,8 @@ export function CalloutMap({ events, width, height }: { events: MappedEvent[]; w
   const leftCol = anchors.filter((a) => !twoColumns || a.x <= midX).sort((a, b) => a.y - b.y);
   const rightCol = twoColumns ? anchors.filter((a) => a.x > midX).sort((a, b) => a.y - b.y) : [];
   const layout = [
-    ...stack(leftCol.map((a) => ({ anchorY: a.y, h: a.h })), height).map((top, k) => ({ a: leftCol[k], top, x: 8, side: "left" as const })),
-    ...stack(rightCol.map((a) => ({ anchorY: a.y, h: a.h })), height).map((top, k) => ({
+    ...stack(leftCol.map((a) => ({ anchorY: a.y, h: a.h })), height, GAP).map((top, k) => ({ a: leftCol[k], top, x: 8, side: "left" as const })),
+    ...stack(rightCol.map((a) => ({ anchorY: a.y, h: a.h })), height, GAP).map((top, k) => ({
       a: rightCol[k],
       top,
       x: width - BOX_W - 8,
@@ -203,21 +226,25 @@ export function CalloutMap({ events, width, height }: { events: MappedEvent[]; w
       </Svg>
 
       {govLabels.map((label) => (
-        <Text key={label.key} style={[styles.govLabel, { left: label.x - 20, top: label.y + 8 }]}>
+        <Text key={label.key} style={[styles.govLabel, { fontSize: d.gov, left: label.x - 20, top: label.y + 8 }]}>
           {GOVERNORATE_LABEL[label.key]}
         </Text>
       ))}
       {placeLabels.map((p, i) => (
-          <Text key={`pt-${i}`} style={[styles.placeLabel, { left: p.x + 6, top: p.y - 12 }]}>
+          <Text key={`pt-${i}`} style={[styles.placeLabel, { fontSize: d.place, left: p.x + 6, top: p.y - d.place - 3 }]}>
             {p.label}
           </Text>
         ))}
 
       {layout.map(({ a, top, x }) => (
-        <View key={`box-${a.i}`} style={[styles.box, { left: x, top }]}>
-          <Text style={styles.boxText}>{a.e.item.title}</Text>
+        <View
+          key={`box-${a.i}`}
+          style={[styles.box, { width: BOX_W, left: x, top }, compact ? { paddingHorizontal: 2, paddingVertical: 1.5, borderWidth: 0.6 } : {}]}
+        >
+          <Text style={[styles.boxText, { fontSize: d.font }]}>{a.e.item.title}</Text>
         </View>
       ))}
+      {caption && <Text style={[styles.caption, { fontSize: compact ? 6.5 : 9 }]}>{caption}</Text>}
     </View>
   );
 }

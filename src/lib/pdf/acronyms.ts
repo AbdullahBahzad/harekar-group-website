@@ -52,6 +52,7 @@ export const ACRONYM_COLUMNS: readonly Acronym[][] = [
     { term: "IOC", definition: "International Oil Company" },
     { term: "IRL", definition: "Improvised Rocket Launcher" },
     { term: "IS", definition: "Islamic State" },
+    { term: "IZ", definition: "International Zone" },
     { term: "ISIS", definition: "Islamic State of Iraq and Syria" },
     { term: "IA", definition: "Iraqi Army" },
     { term: "ISF", definition: "Iraqi Security Forces" },
