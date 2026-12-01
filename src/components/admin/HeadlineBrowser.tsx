@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { Headline } from "@/lib/headlines";
 import { autoFile, type AutoFiling } from "@/lib/auto-file";
+import { groupSameStories } from "@/lib/story-groups";
 import type { Region } from "@/lib/report-shape";
 import {
   MiniMap,
@@ -70,7 +71,10 @@ export default function HeadlineBrowser({
     [groups],
   );
 
-  const visible = entries.filter((entry) =>
+  // The same story from several outlets is listed once, with the others named on it.
+  const same = useMemo(() => groupSameStories(entries), [entries]);
+
+  const visible = entries.filter((entry) => !same.get(entry.url)?.duplicateOf).filter((entry) =>
     newsMatches(filters, {
       scope: entry.scope,
       category: entry.filing.category,
@@ -120,6 +124,19 @@ export default function HeadlineBrowser({
                   {entry.source}
                   {entry.date && ` | ${entry.date}`}
                 </p>
+                {(same.get(entry.url)?.others.length ?? 0) > 0 && (
+                  <p className="text-bone/60 mt-0.5 text-[11px]">
+                    {t("alsoReportedBy")}{" "}
+                    {same.get(entry.url)!.others.map((other, i) => (
+                      <span key={other.url}>
+                        {i > 0 && ", "}
+                        <a href={other.url} target="_blank" rel="noreferrer" title={other.title} className="text-gold-deep underline">
+                          {other.source}
+                        </a>
+                      </span>
+                    ))}
+                  </p>
+                )}
                 <div className="mt-2 flex flex-wrap gap-1">
                   <NewsTags
                     scope={entry.scope}

@@ -30,6 +30,21 @@ Font.register({
   ],
 });
 
+/*
+ * Noto Naskh Arabic (OFL), the fallback for Arabic and Kurdish (Sorani)
+ * letters, which Caladea does not have: two of the news sources (964 Media,
+ * Kurdiu) write in Arabic and Kurdish, and their stories printed as boxes.
+ * Every report font is `REPORT_FONTS` — Caladea first, this second.
+ */
+Font.register({
+  family: "NotoNaskhArabic",
+  fonts: [
+    { src: path.join(FONT_DIR, "NotoNaskhArabic-Regular.ttf") },
+    { src: path.join(FONT_DIR, "NotoNaskhArabic-Bold.ttf"), fontWeight: "bold" },
+    { src: path.join(FONT_DIR, "NotoNaskhArabic-Regular.ttf"), fontStyle: "italic" },
+  ],
+});
+
 /**
  * The cover assets, read once per render rather than embedded in the
  * component tree — `@react-pdf/renderer`'s `<Image>` wants raw bytes, and

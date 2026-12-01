@@ -74,3 +74,17 @@ export async function resetReportSettings(): Promise<ReportSettingsResult> {
   revalidatePath("/[locale]/admin/sources", "page");
   return { status: "ok" };
 }
+
+/** Forgets one thing the auto-filing learned (an event-type word or a place). */
+export async function deleteLearnedTerm(id: string): Promise<void> {
+  await assertReportsAccess();
+  await prisma.learnedTerm.delete({ where: { id } }).catch(() => undefined);
+  revalidatePath("/[locale]/admin/sources", "page");
+}
+
+/** Forgets everything the auto-filing learned. */
+export async function clearLearnedTerms(): Promise<void> {
+  await assertReportsAccess();
+  await prisma.learnedTerm.deleteMany({});
+  revalidatePath("/[locale]/admin/sources", "page");
+}

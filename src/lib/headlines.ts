@@ -55,6 +55,8 @@ export function stripTimestamp(title: string): string {
       /^((yesterday|today|just now|\d+\s+(minutes?|mins?|hours?|hrs?|days?)\s+ago|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}|\d{4}-\d{2}-\d{2})[,\s]*)?(\d{1,2}:\d{2}(\s*[ap]m)?)?[,\s\-–|]*/i,
       "",
     )
+    // A section name and date in front of the headline: "Kurdistan 30-11-2026 …".
+    .replace(/^(\p{L}+\s+)?\d{1,2}[-/.]\d{1,2}[-/.]\d{4}\s+/u, "")
     .trim();
 }
 

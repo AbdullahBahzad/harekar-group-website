@@ -8,6 +8,8 @@ import type {
   ReportNewsItem,
 } from "@/lib/report-shape";
 import { hits, normalise } from "@/lib/keyword-match";
+import { extractCasualties } from "@/lib/casualties";
+import { learnedTypeWords, significantWords } from "@/lib/learned";
 import { KURDISTAN_GOVERNORATES, OUTSIDE_IRAQ, findPlaces, isOutsideIraq } from "@/lib/places";
 
 /**
@@ -51,7 +53,7 @@ const CLASSIFICATION_RULES: Rule<EventClassification>[] = [
   { value: "DBS", words: ["drive-by", "drive by shooting", "from a car", "من سيارة مسرعة"] },
   { value: "SAF", words: ["gunfire", "gunmen", "gunman", "shooting", "shot dead", "opened fire", "small arms", "armed clash", "clashes", "firefight", "اطلاق نار", "إطلاق نار", "مسلحين", "اشتباك", "تەقەکردن", "چەکدار"] },
   { value: "C_PERS", words: ["kidnap", "abduct", "hostage", "captured", "taken captive", "اختطاف", "خطف", "مختطف", "أسر", "ڕفاندن", "ڕفێنرا"] },
-  { value: "ARREST", words: ["arrest", "detain", "apprehend", "custody", "nabbed", "اعتقال", "القبض", "احتجاز", "دەستگیر", "گیرا"] },
+  { value: "ARREST", words: ["arrest", "detain", "apprehend", "custody", "nabbed", "اعتقال", "القبض", "احتجاز", "دەستگیر", "گیرا$", "گیران$"] },
   { value: "RTA", words: ["traffic accident", "road accident", "car accident", "collision", "crash", "overturn", "حادث سير", "تصادم", "ڕووداوی هاتووچۆ", "پێکدادانی ئۆتۆمبێل"] },
   { value: "PROTEST", words: ["protest", "demonstrat", "sit-in", "rally", "احتجاج", "تظاهر", "اعتصام", "خۆپیشاندان", "مانگرتن"] },
   { value: "NATURAL_DISASTER", words: ["earthquake", "flood", "storm", "wildfire", "landslide", "drought", "dust storm", "زلزال", "فيضان", "سيول", "عاصفة", "بوومەلەرزە", "لافاو", "ڕەشەبا"] },
@@ -176,6 +178,20 @@ function bestRule<T extends string>(headline: string, body: string, rules: Rule<
   return best;
 }
 
+/** The event type the analysts' corrections point to for this headline, if any. */
+function learnedType(title: string): { value: EventClassification; words: number } | null {
+  const taught = learnedTypeWords();
+  if (taught.size === 0) return null;
+  const votes = new Map<EventClassification, number>();
+  for (const word of significantWords(title)) {
+    const value = taught.get(word);
+    if (value) votes.set(value, (votes.get(value) ?? 0) + 1);
+  }
+  let best: { value: EventClassification; words: number } | null = null;
+  for (const [value, words] of votes) if (!best || words > best.words) best = { value, words };
+  return best;
+}
+
 /** The first one or two sentences, for the Kurdistan short summaries. */
 export function firstSentences(body: string, count = 2): string {
   const flat = body.replace(/\s+/g, " ").trim();
@@ -213,13 +229,23 @@ export function autoFile(title: string, body: string): AutoFiling {
   // Disposal outranks everything else: "bomb squad defuses explosive device"
   // is an EOD story, however many explosive words it also contains.
   const eod = CLASSIFICATION_RULES.find((rule) => rule.value === "EOD")!;
-  const classification =
+  const incident =
     hitCount(headline, eod.words) + hitCount(story, eod.words) > 0
       ? "EOD"
-      : (bestRule(headline, story, CLASSIFICATION_RULES) ??
-        bestRule(headline, story, ACRONYM_RULES) ??
-        bestRule(headline, story, POLITICAL_RULE) ??
-        "GENERAL");
+      : bestRule(headline, story, CLASSIFICATION_RULES);
+  const builtIn =
+    incident ??
+    // An acronym in the headline says what the story is about; one only in
+    // the body ("… border crossings") is context, so politics comes first.
+    bestRule(headline, "", ACRONYM_RULES) ??
+    bestRule(headline, story, POLITICAL_RULE) ??
+    bestRule(headline, story, ACRONYM_RULES) ??
+    "GENERAL";
+  // What Harekar's analysts taught it (`learned.ts`): it decides when two or
+  // more taught words agree, or when no incident word was found at all.
+  const taught = learnedType(title);
+  const classification: EventClassification =
+    taught && (taught.words >= 2 || !incident) ? taught.value : builtIn;
   const category: ReportCategory = SECURITY_TYPES.includes(classification)
     ? "SECURITY"
     : LOCAL_TYPES.includes(classification)
@@ -227,8 +253,14 @@ export function autoFile(title: string, body: string): AutoFiling {
       : bestRule(headline, story, SECTION_RULES) ??
       (classification === "POLITICAL" ? "GOVERNANCE_POLITICAL" : "LOCAL_INTERNATIONAL");
 
+  // Casualty figures settle it: anyone killed is High, anyone injured at least Medium.
+  const casualties = extractCasualties(title, body);
   const severity: EventSeverity =
-    hitCount(text, HIGH_WORDS) > 0 ? "HIGH" : hitCount(text, MEDIUM_WORDS) > 0 ? "MEDIUM" : "LOW";
+    casualties.killed > 0 || hitCount(text, HIGH_WORDS) > 0
+      ? "HIGH"
+      : casualties.injured > 0 || hitCount(text, MEDIUM_WORDS) > 0
+        ? "MEDIUM"
+        : "LOW";
 
   // Places: every place the headline names, else every place in the body —
   // two places in one story become two pins. A named town comes first: in

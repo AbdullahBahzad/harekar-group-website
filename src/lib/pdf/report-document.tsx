@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Document, Image, Link, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { rtlAlign } from "./rtl";
 import { ACRONYM_COLUMNS } from "./acronyms";
 import { EventMap } from "./event-map";
 import { orderReportEvents } from "@/lib/report-order";
@@ -66,7 +67,8 @@ const LINK = "#1f5080";
 const INK = "#000000";
 const SHADOW = "#cfcfcf";
 
-const FONT = "Caladea";
+/** Caladea, with Noto Naskh Arabic for Arabic and Kurdish letters (registered in render-report-pdf). */
+const FONT = ["Caladea", "NotoNaskhArabic"];
 
 const THREAT_LABEL: Record<ThreatLevel, string> = {
   LOW: "LOW",
@@ -373,10 +375,10 @@ export function ReportDocument({
               <Row label={s === 0 ? "Title:" : ""}>
                 {events.map(({ item, number }) => (
                   <View key={number} style={styles.item} wrap={false}>
-                    <Text style={styles.itemTitle}>
+                    <Text style={[styles.itemTitle, rtlAlign(item.title)]}>
                       {number}. {item.title}
                     </Text>
-                    <Text style={styles.itemBody}>{item.body}</Text>
+                    <Text style={[styles.itemBody, rtlAlign(item.body)]}>{item.body}</Text>
                     {withSources && item.url && (
                       <Link src={item.url} style={styles.itemUrl}>
                         {item.url}

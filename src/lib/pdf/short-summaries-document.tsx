@@ -1,4 +1,5 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { rtlAlign } from "./rtl";
 import type { AorArea } from "@/lib/aor-area";
 import { AorMap } from "./aor-map";
 import { orderReportEvents } from "@/lib/report-order";
@@ -118,7 +119,7 @@ export function ShortSummariesDocument({
                 {events.map(({ item, number }) => (
                   <View key={number} style={reportStyles.bulletRow} wrap={false}>
                     <Text style={reportStyles.bullet}>•</Text>
-                    <Text style={reportStyles.bulletText}>{summaryOf(item)}</Text>
+                    <Text style={[reportStyles.bulletText, rtlAlign(summaryOf(item))]}>{summaryOf(item)}</Text>
                   </View>
                 ))}
               </Row>

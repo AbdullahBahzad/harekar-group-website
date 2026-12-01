@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { Circle, Document, Image, Link, Page, Polygon, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { isRtl, rtlAlign } from "./rtl";
 import { iraqBorder } from "@/data/iraq";
 import { governorateShapes } from "@/data/iraq-governorates";
 import { ACRONYM_COLUMNS } from "./acronyms";
@@ -60,6 +61,8 @@ export type PeriodPdfProps = {
   coverPhoto: Buffer;
   /** The adjustable wording and sections, from Report settings. */
   settings: ReportSettings;
+  /** "Security trends" lines compared with the previous period (`report-trends.ts`). */
+  trends?: string[];
 };
 
 type Theme = {
@@ -279,8 +282,10 @@ function OverviewMap({ mode, width, height }: { mode: "KURDISTAN" | "IRAQ"; widt
 function EventEntry({ item, withSources }: { item: ReportNewsItem; withSources: boolean }) {
   return (
     <View style={styles.event} wrap={false}>
-      <Text style={styles.eventTitle}>{item.title.trim().replace(/[.]?$/, ".")}</Text>
-      <Text style={styles.eventBody}>{item.body}</Text>
+      <Text style={[styles.eventTitle, rtlAlign(item.title)]}>
+        {isRtl(item.title) ? item.title.trim() : item.title.trim().replace(/[.]?$/, ".")}
+      </Text>
+      <Text style={[styles.eventBody, rtlAlign(item.body)]}>{item.body}</Text>
       {withSources && item.url && (
         <Link src={item.url} style={styles.eventUrl}>
           {item.url}
@@ -470,6 +475,17 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
                   <View style={{ width: block.id === "a" ? 236 : 232, overflow: "hidden" }}>{block.map}</View>
                 </View>
               ))}
+            {cfg.summary.showTrends && props.trends && props.trends.length > 0 && (
+              <View style={{ paddingTop: 14 }} wrap={false}>
+                <Text style={[styles.summaryHead, { color: assessment ? "#0070c0" : "#3d3a1e" }]}>SECURITY TRENDS</Text>
+                {props.trends.map((line, i) => (
+                  <View key={i} style={{ flexDirection: "row", marginBottom: 4 }}>
+                    <Text style={{ width: 12, fontSize: 10.5 }}>•</Text>
+                    <Text style={{ flex: 1, fontSize: 10.5, lineHeight: 1.3 }}>{line}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
             <Foot text={cfg.footer} />
           </Page>
         );

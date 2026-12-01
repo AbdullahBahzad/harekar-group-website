@@ -1259,6 +1259,17 @@
       "sourceUnavailable": "— unavailable right now",
       "useSelected": "{count, plural, =0 {Use selected} one {Use # selected} other {Use # selected}}",
       "useOne": "Use",
+    "alsoReportedBy": "Same story also reported by:",
+    "learned": {
+      "title": "What the system has learned",
+      "intro": "Every time an analyst corrects an event type or pins a place by hand and saves the report, the system remembers it. A word starts counting after the same correction twice (shown dark; grey ones are still waiting). Places count at once. Remove anything that was learned by mistake.",
+      "empty": "Nothing learned yet. Corrections made in reports appear here.",
+      "types": "Words → event type",
+      "places": "Places pinned by hand",
+      "forget": "Forget",
+      "clear": "Forget everything",
+      "clearConfirm": "Forget everything the system has learned? The built-in rules stay."
+    },
       "pulling": "Pulling…",
       "pullFailed": "Could not pull the selected stories",
       "fetchOnlyThis": "Fetch only this source",
@@ -1490,7 +1501,8 @@
           "kurdistan": "Kurdistan",
           "kurdistanHigh": "Kurdistan, when its threat level is High or Critical",
           "iraq": "Iraq wide",
-          "aor": "Area of operations"
+          "aor": "Area of operations",
+          "showTrends": "Add “Security trends” to the general summary: event counts, top event types and governorates, casualties and the client’s area, compared with the previous period."
         },
         "threat": {
           "title": "Threat level table",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
+import { setLearned, type LearnedTerm } from "@/lib/learned";
 import { useFormStatus } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDate } from "@/lib/admin-format";
@@ -85,6 +86,8 @@ function newRow(region: Region = "KURDISTAN"): SourceRow {
  * back on the right. Claude drafts the write-up; approving it stays a
  * separate, explicit act.
  */
+const NO_LEARNED: LearnedTerm[] = [];
+
 export default function ReportConsole({
   reports,
   canGenerate,
@@ -93,6 +96,7 @@ export default function ReportConsole({
   // component without the prop; an empty setup keeps it working until reload.
   watchlist = EMPTY_WATCHLIST,
   clients = [],
+  learned = NO_LEARNED,
 }: {
   reports: ConsoleReport[];
   canGenerate: boolean;
@@ -102,7 +106,11 @@ export default function ReportConsole({
   sources: CombinedSource[];
   /** Report clients, for the client-logo option on PDF downloads. */
   clients?: { id: string; name: string; hasLogo: boolean }[];
+  /** What the auto-filing learned from analysts' corrections — see `learned.ts`. */
+  learned?: LearnedTerm[];
 }) {
+  // The browser files headlines too (the fetch list, "Auto-fill"), with the same lessons as the server.
+  setLearned(learned);
   const t = useTranslations("admin");
   const v = useTranslations("reportVocab");
   const locale = useLocale();

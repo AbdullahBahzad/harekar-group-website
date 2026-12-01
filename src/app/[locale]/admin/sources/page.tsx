@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import ReportClientsPanel from "@/components/admin/ReportClientsPanel";
 import { parseAorArea } from "@/lib/aor-area";
 import ReportSettingsPanel from "@/components/admin/ReportSettingsPanel";
+import LearnedTermsPanel from "@/components/admin/LearnedTermsPanel";
+import { setLearned, learnedTypeWords, type LearnedTerm } from "@/lib/learned";
 import { resolveReportSettings } from "@/lib/report-settings";
 
 export default async function SourcesStation({
@@ -59,6 +61,20 @@ export default async function SourcesStation({
     )
     .catch(() => []);
 
+  // What the auto-filing learned from corrections — none yet (or no table yet) reads as nothing.
+  const learnedRows = await prisma.learnedTerm.findMany({ orderBy: [{ kind: "asc" }, { hits: "desc" }] }).catch(() => []);
+  const learned: LearnedTerm[] = learnedRows.map((row) => ({
+    kind: row.kind === "place" ? "place" : "type",
+    phrase: row.phrase,
+    value: row.value,
+    hits: row.hits,
+    governorate: row.governorate,
+    latitude: row.latitude,
+    longitude: row.longitude,
+  }));
+  setLearned(learned);
+  const activeWords = learnedTypeWords();
+
   // Report settings — none saved yet (or no table yet) reads as the defaults.
   const reportSettings = await prisma.reportSettings
     .findUnique({ where: { id: "default" }, select: { data: true, updatedAt: true } })
@@ -81,6 +97,7 @@ export default async function SourcesStation({
         sources={sources}
         watchlist={watchlist}
         clients={clients.map(({ id, name, hasLogo }) => ({ id, name, hasLogo }))}
+        learned={learned}
       />
       <div className="mt-6">
         <ReportClientsPanel clients={clients} />
@@ -89,6 +106,19 @@ export default async function SourcesStation({
         <ReportSettingsPanel
           initial={resolveReportSettings(reportSettings?.data)}
           photoVersion={reportSettings?.updatedAt.toISOString() ?? "default"}
+        />
+      </div>
+      <div className="mt-6">
+        <LearnedTermsPanel
+          rows={learnedRows.map((row) => ({
+            id: row.id,
+            kind: row.kind === "place" ? "place" : "type",
+            phrase: row.phrase,
+            value: row.value,
+            hits: row.hits,
+            governorate: row.governorate,
+            active: row.kind === "place" || activeWords.get(row.phrase) === row.value,
+          }))}
         />
       </div>
     </>

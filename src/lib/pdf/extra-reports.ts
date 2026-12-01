@@ -4,7 +4,8 @@ import { parseAorArea } from "@/lib/aor-area";
 import { loadReportSettings } from "@/lib/report-settings-store";
 import { eventToItem, REPORT_WITH_EVENTS, reportContentOf } from "@/lib/report-load";
 import { GOVERNORATES, THREAT_LEVELS, type GovernorateKey, type GovernorateRiskEntry, type ThreatLevel } from "@/lib/report-shape";
-import { PERIOD_TITLE, type Period } from "@/lib/report-periods";
+import { PERIOD_TITLE, periodFor, type Period } from "@/lib/report-periods";
+import { buildTrends } from "@/lib/report-trends";
 import { formatCoverDate, readReportAssets } from "./render-report-pdf";
 import { ShortSummariesDocument, type ReportClientInfo } from "./short-summaries-document";
 import { PeriodReportDocument } from "./period-document";
@@ -77,13 +78,29 @@ function uniqueEvents<T extends { item: { url: string | null; title: string } }>
   });
 }
 
+const DAY = 86_400_000;
+const shift = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+
+/** The period just before: the previous week, month or year, or the same number of days before custom dates. */
+function previousPeriod(period: Period): { from: string; to: string } {
+  const dayBefore = shift(period.from, -1);
+  if (period.kind !== "CUSTOM") return periodFor(period.kind, dayBefore)!;
+  const length = Math.round((Date.parse(`${period.to}T00:00:00Z`) - Date.parse(`${period.from}T00:00:00Z`)) / DAY);
+  return { from: shift(dayBefore, -length), to: dayBefore };
+}
+
 export async function renderPeriodReportPdf(
   period: Period,
   { clientId, withSources }: { clientId: string | null; withSources: boolean },
 ): Promise<{ filename: string; pdf: Buffer }> {
   const range = { gte: new Date(`${period.from}T00:00:00Z`), lte: new Date(`${period.to}T00:00:00Z`) };
-  const [rows, latest, client, assets, settings] = await Promise.all([
+  const before = previousPeriod(period);
+  const [rows, previousRows, latest, client, assets, settings] = await Promise.all([
     prisma.reportEvent.findMany({ where: { occurredOn: range }, orderBy: [{ occurredOn: "asc" }, { position: "asc" }] }),
+    prisma.reportEvent.findMany({
+      where: { occurredOn: { gte: new Date(`${before.from}T00:00:00Z`), lte: new Date(`${before.to}T00:00:00Z`) } },
+      orderBy: [{ occurredOn: "asc" }, { position: "asc" }],
+    }),
     prisma.dailyReport.findFirst({ where: { date: range }, orderBy: { date: "desc" }, include: REPORT_WITH_EVENTS }),
     loadReportClient(clientId),
     readReportAssets(),
@@ -99,12 +116,22 @@ export async function renderPeriodReportPdf(
     .map((row) => row.risk);
   const northThreat = north.length > 0 ? north.reduce((a, b) => (rank(b) > rank(a) ? b : a)) : iraqThreat;
 
+  const events = uniqueEvents(rows.map((row) => ({ item: eventToItem(row), day: row.occurredOn.toISOString().slice(0, 10) })));
+  const previous = uniqueEvents(previousRows.map((row) => ({ item: eventToItem(row) }))).map((e) => e.item);
+  const trends = buildTrends({
+    kind: period.kind,
+    current: events.map((e) => e.item),
+    previous: previousRows.length > 0 ? previous : null,
+    aor: client ? { name: client.aorName || client.name, governorates: client.aorGovernorates } : null,
+  });
+
   const pdf = await renderToBuffer(
     PeriodReportDocument({
       kind: period.kind,
       from: period.from,
       to: period.to,
-      events: uniqueEvents(rows.map((row) => ({ item: eventToItem(row), day: row.occurredOn.toISOString().slice(0, 10) }))),
+      events,
+      trends,
       kurdistanThreat: (latest?.kurdistanThreat as ThreatLevel | undefined) ?? null,
       iraqThreat,
       northThreat,

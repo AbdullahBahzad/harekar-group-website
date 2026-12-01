@@ -1,5 +1,6 @@
 import type { GovernorateKey } from "@/lib/report-shape";
 import { normalise } from "@/lib/keyword-match";
+import { learnedPlaces } from "@/lib/learned";
 
 /**
  * Where a piece of text is about: the governorates and towns it names, in
@@ -245,9 +246,15 @@ export type PlaceHit = {
 export function findPlaces(rawText: string): PlaceHit[] {
   const text = normalise(rawText);
   const hits: PlaceHit[] = [];
+  const taught = learnedPlaces();
   for (const [key, place] of Object.entries(PLACES) as [GovernorateKey, Place][]) {
     let best: PlaceHit | null = null;
-    for (const town of place.towns) {
+    // Places Harekar's analysts pinned by hand count as towns of their governorate.
+    const towns: Town[] = [
+      ...place.towns,
+      ...taught.filter((p) => p.governorate === key).map((p) => ({ area: p.name, lat: p.lat, lng: p.lng, aliases: [p.name] })),
+    ];
+    for (const town of towns) {
       for (const alias of town.aliases) {
         const at = mentions(text, alias, rawText);
         if (at >= 0 && (!best || at < best.position)) {

@@ -50,6 +50,8 @@ export type ReportSettings = {
     iraq: string;
     /** {client}, {aor} and {events} are filled in. */
     aor: string;
+    /** The "Security trends" lines from the period's own figures. */
+    showTrends: boolean;
   };
   threatTable: {
     cityLabel: string;
@@ -106,6 +108,7 @@ export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
     iraq:
       "The overall security situation countrywide remains unstable with specific areas being at a high risk of terrorism activities and threats. Political, Crime, Terrorism threats trends for the period remain similar to the previous weeks with no major changes across the country.",
     aor: "{client} {aor} area security situation is like the general security conditions in the other Kurdish territories; {events}.",
+    showTrends: true,
   },
   threatTable: {
     cityLabel: "ERBIL CITY",
@@ -195,6 +198,7 @@ export function resolveReportSettings(stored: unknown): ReportSettings {
       kurdistanHigh: str(summary.kurdistanHigh, d.summary.kurdistanHigh),
       iraq: str(summary.iraq, d.summary.iraq),
       aor: str(summary.aor, d.summary.aor),
+      showTrends: summary.showTrends !== false,
     },
     threatTable: {
       cityLabel: str(threat.cityLabel, d.threatTable.cityLabel, 80),

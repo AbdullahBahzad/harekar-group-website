@@ -32,6 +32,7 @@ import { inIraq } from "@/lib/report-geo";
 import { cleanKeywords, matchKeywords } from "@/lib/keyword-match";
 import { autoFile } from "@/lib/auto-file";
 import { cleanEvent, repeatedLines } from "@/lib/clean-saved-events";
+import { applyLearned, learnFromItems } from "@/lib/learn";
 import { fetchHeadlines, type Headline } from "@/lib/headlines";
 import {
   listCombinedSources,
@@ -230,6 +231,7 @@ export async function pullHeadlineItems(
     throw new Error("Unknown region on a selected headline");
   }
 
+  await applyLearned();
   return Promise.all(
     selections.map(async (selection) => {
       const text = await fetchArticleText(selection.url);
@@ -645,6 +647,8 @@ export async function saveReport(formData: FormData): Promise<SaveReportResult> 
     });
   });
 
+  // Learn from the analyst's corrections (`learn.ts`); a failure here never undoes the save.
+  await learnFromItems(items).catch((error) => console.error("Could not learn from the saved report", error));
   revalidateReports();
   return { status: "saved" };
 }
@@ -877,6 +881,7 @@ export async function cleanSavedStories(days = 60): Promise<{ checked: number; c
       governorate: true, area: true, latitude: true, longitude: true, places: true,
     },
   });
+  await applyLearned();
   const repeated = repeatedLines(events);
   let changed = 0;
   for (const event of events) {

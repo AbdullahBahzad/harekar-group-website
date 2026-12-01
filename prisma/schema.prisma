@@ -924,3 +924,23 @@ model ReportSettings {
   coverPhotoType String?
   updatedAt      DateTime @updatedAt
 }
+
+/// What the auto-filing learned from analysts' corrections (src/lib/learn.ts):
+/// headline words that point to an event type, and places pinned by hand.
+model LearnedTerm {
+  id          String   @id @default(cuid())
+  /// "type" (an event-type word) or "place" (a place pinned by hand).
+  kind        String
+  /// The normalised word, or the place's name as it appears in the news.
+  phrase      String
+  /// The event type, or the place's name as written.
+  value       String
+  hits        Int      @default(1)
+  governorate String?
+  latitude    Float?
+  longitude   Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([kind, phrase, value])
+}

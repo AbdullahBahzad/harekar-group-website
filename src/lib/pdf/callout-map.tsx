@@ -1,4 +1,5 @@
 import { Circle, G, Line, Polygon, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
+import { rtlAlign } from "./rtl";
 import { iraqBorder } from "@/data/iraq";
 import { governorateShapes } from "@/data/iraq-governorates";
 import { eventPins } from "@/lib/report-geo";
@@ -20,7 +21,7 @@ import { GOVERNORATE_LABEL } from "./report-labels";
  */
 
 const RED = "#e3342f";
-const FONT = "Caladea";
+const FONT = ["Caladea", "NotoNaskhArabic"];
 
 /**
  * Box sizes: the full-page map, and the compact one of the six-week and
@@ -241,7 +242,7 @@ export function CalloutMap({
           key={`box-${a.i}`}
           style={[styles.box, { width: BOX_W, left: x, top }, compact ? { paddingHorizontal: 2, paddingVertical: 1.5, borderWidth: 0.6 } : {}]}
         >
-          <Text style={[styles.boxText, { fontSize: d.font }]}>{a.e.item.title}</Text>
+          <Text style={[styles.boxText, { fontSize: d.font }, rtlAlign(a.e.item.title)]}>{a.e.item.title}</Text>
         </View>
       ))}
       {caption && <Text style={[styles.caption, { fontSize: compact ? 6.5 : 9 }]}>{caption}</Text>}

@@ -188,6 +188,14 @@ export default function ReportSettingsPanel({ initial, photoVersion }: { initial
                   </Field>
                 ))}
               </div>
+              <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={cfg.summary.showTrends}
+                  onChange={(e) => set("summary", { ...cfg.summary, showTrends: e.target.checked })}
+                />
+                {t("summary.showTrends")}
+              </label>
             </Group>
 
             {/* Threat table */}
