@@ -10,6 +10,7 @@ import type {
 import { hits, normalise } from "@/lib/keyword-match";
 import { extractCasualties } from "@/lib/casualties";
 import { learnedTypeWords, significantWords } from "@/lib/learned";
+import { modelSuggestion } from "@/lib/story-model";
 import { KURDISTAN_GOVERNORATES, OUTSIDE_IRAQ, findPlaces, isOutsideIraq } from "@/lib/places";
 
 /**
@@ -244,14 +245,16 @@ export function autoFile(title: string, body: string): AutoFiling {
   // What Harekar's analysts taught it (`learned.ts`): it decides when two or
   // more taught words agree, or when no incident word was found at all.
   const taught = learnedType(title);
-  const classification: EventClassification =
-    taught && (taught.words >= 2 || !incident) ? taught.value : builtIn;
-  const category: ReportCategory = SECURITY_TYPES.includes(classification)
+  const byRules: EventClassification = taught && (taught.words >= 2 || !incident) ? taught.value : builtIn;
+  // Harekar's own trained model (`story-model.ts`), when it is switched on and sure.
+  const classification = (modelSuggestion("classification", title, body) as EventClassification | null) ?? byRules;
+  const categoryByRules: ReportCategory = SECURITY_TYPES.includes(classification)
     ? "SECURITY"
     : LOCAL_TYPES.includes(classification)
       ? "LOCAL_INTERNATIONAL"
       : bestRule(headline, story, SECTION_RULES) ??
       (classification === "POLITICAL" ? "GOVERNANCE_POLITICAL" : "LOCAL_INTERNATIONAL");
+  const category = (modelSuggestion("category", title, body) as ReportCategory | null) ?? categoryByRules;
 
   // Casualty figures settle it: anyone killed is High, anyone injured at least Medium.
   const casualties = extractCasualties(title, body);

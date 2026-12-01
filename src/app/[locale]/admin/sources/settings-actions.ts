@@ -88,3 +88,11 @@ export async function clearLearnedTerms(): Promise<void> {
   await prisma.learnedTerm.deleteMany({});
   revalidatePath("/[locale]/admin/sources", "page");
 }
+
+/** Trains Harekar's own model now from every saved story (see `story-model-train.ts`). */
+export async function trainModelNow(): Promise<void> {
+  await assertReportsAccess();
+  const { trainStoryModel } = await import("@/lib/story-model-train");
+  await trainStoryModel();
+  revalidatePath("/[locale]/admin/sources", "page");
+}

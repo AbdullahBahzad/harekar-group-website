@@ -1260,6 +1260,28 @@
       "useSelected": "{count, plural, =0 {Use selected} one {Use # selected} other {Use # selected}}",
       "useOne": "Use",
     "alsoReportedBy": "Same story also reported by:",
+    "ownModel": {
+      "title": "Harekar's own model",
+      "intro": "A small model trained on every story your analysts have checked and saved, so it learns your way of tagging event types and categories, in English, Arabic and Kurdish. It is tested on the newest stories it has not seen, against the built-in rules, and is used only once it has {needed} stories and does better — and then only when it is sure. It retrains itself once a day.",
+      "progress": "{stories} of {needed} stories",
+      "trainedAt": "Last trained {date} (UTC)",
+      "neverTrained": "Not trained yet",
+      "trainNow": "Train now",
+      "training": "Training…",
+      "field": "Tag",
+      "model": "Model alone",
+      "rules": "Rules alone",
+      "together": "Together",
+      "status": "In use",
+      "on": "On",
+      "learning": "Still learning",
+      "notBetter": "Off — not better yet",
+      "fields": {
+        "classification": "Event type",
+        "category": "Category"
+      },
+      "failed": "Training failed. Please try again."
+    },
     "learned": {
       "title": "What the system has learned",
       "intro": "Every time an analyst corrects an event type or pins a place by hand and saves the report, the system remembers it. A word starts counting after the same correction twice (shown dark; grey ones are still waiting). Places count at once. Remove anything that was learned by mistake.",

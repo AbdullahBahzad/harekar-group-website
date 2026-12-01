@@ -33,6 +33,7 @@ import { cleanKeywords, matchKeywords } from "@/lib/keyword-match";
 import { autoFile } from "@/lib/auto-file";
 import { cleanEvent, repeatedLines } from "@/lib/clean-saved-events";
 import { applyLearned, learnFromItems } from "@/lib/learn";
+import { applyStoryModel, retrainIfStale } from "@/lib/story-model-train";
 import { fetchHeadlines, type Headline } from "@/lib/headlines";
 import {
   listCombinedSources,
@@ -231,7 +232,7 @@ export async function pullHeadlineItems(
     throw new Error("Unknown region on a selected headline");
   }
 
-  await applyLearned();
+  await Promise.all([applyLearned(), applyStoryModel()]);
   return Promise.all(
     selections.map(async (selection) => {
       const text = await fetchArticleText(selection.url);
@@ -649,6 +650,8 @@ export async function saveReport(formData: FormData): Promise<SaveReportResult> 
 
   // Learn from the analyst's corrections (`learn.ts`); a failure here never undoes the save.
   await learnFromItems(items).catch((error) => console.error("Could not learn from the saved report", error));
+  // Harekar's own model is retrained from the saved stories at most once a day.
+  await retrainIfStale().catch((error) => console.error("Could not retrain the story model", error));
   revalidateReports();
   return { status: "saved" };
 }

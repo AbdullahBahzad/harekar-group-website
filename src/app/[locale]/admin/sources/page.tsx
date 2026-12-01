@@ -8,6 +8,8 @@ import ReportClientsPanel from "@/components/admin/ReportClientsPanel";
 import { parseAorArea } from "@/lib/aor-area";
 import ReportSettingsPanel from "@/components/admin/ReportSettingsPanel";
 import LearnedTermsPanel from "@/components/admin/LearnedTermsPanel";
+import OwnModelPanel from "@/components/admin/OwnModelPanel";
+import { MIN_STORIES, type StoryModel } from "@/lib/story-model";
 import { setLearned, learnedTypeWords, type LearnedTerm } from "@/lib/learned";
 import { resolveReportSettings } from "@/lib/report-settings";
 
@@ -75,6 +77,13 @@ export default async function SourcesStation({
   setLearned(learned);
   const activeWords = learnedTypeWords();
 
+  // Harekar's own model — none trained yet (or no table yet) reads as not started.
+  const [storyCount, modelRow] = await Promise.all([
+    prisma.reportEvent.count().catch(() => 0),
+    prisma.storyModel.findUnique({ where: { id: "default" } }).catch(() => null),
+  ]);
+  const ownModel = (modelRow?.data ?? null) as StoryModel | null;
+
   // Report settings — none saved yet (or no table yet) reads as the defaults.
   const reportSettings = await prisma.reportSettings
     .findUnique({ where: { id: "default" }, select: { data: true, updatedAt: true } })
@@ -106,6 +115,21 @@ export default async function SourcesStation({
         <ReportSettingsPanel
           initial={resolveReportSettings(reportSettings?.data)}
           photoVersion={reportSettings?.updatedAt.toISOString() ?? "default"}
+        />
+      </div>
+      <div className="mt-6">
+        <OwnModelPanel
+          status={{
+            stories: storyCount,
+            needed: MIN_STORIES,
+            trainedAt: ownModel?.trainedAt ?? null,
+            fields: (["classification", "category"] as const).flatMap((field) => {
+              const f = ownModel?.fields[field];
+              return f
+                ? [{ field, trainedOn: f.trainedOn, accuracy: f.accuracy, rulesAccuracy: f.rulesAccuracy, combinedAccuracy: f.combinedAccuracy, active: f.active }]
+                : [];
+            }),
+          }}
         />
       </div>
       <div className="mt-6">

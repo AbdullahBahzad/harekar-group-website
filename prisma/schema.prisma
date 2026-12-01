@@ -944,3 +944,10 @@ model LearnedTerm {
 
   @@unique([kind, phrase, value])
 }
+
+/// Harekar's own trained text classifier (src/lib/story-model.ts), one row ("default").
+model StoryModel {
+  id        String   @id @default("default")
+  data      Json
+  updatedAt DateTime @updatedAt
+}
