@@ -116,6 +116,8 @@ export async function renderPeriodReportPdf(
     .map((row) => row.risk);
   const northThreat = north.length > 0 ? north.reduce((a, b) => (rank(b) > rank(a) ? b : a)) : iraqThreat;
 
+  // Source links only where Report settings allow them for this kind (none on Weekly by default).
+  const links = withSources && settings.sourceLinks[period.kind];
   const events = uniqueEvents(rows.map((row) => ({ item: eventToItem(row), day: row.occurredOn.toISOString().slice(0, 10) })));
   const previous = uniqueEvents(previousRows.map((row) => ({ item: eventToItem(row) }))).map((e) => e.item);
   const trends = buildTrends({
@@ -140,13 +142,13 @@ export async function renderPeriodReportPdf(
       politicalIraq: latest?.politicalIraq ?? null,
       weather: latest?.weather ?? null,
       client,
-      withSources,
+      withSources: links,
       settings,
       ...assets,
     }),
   );
 
   const who = client ? `_${slug(client.name)}` : "";
-  const filename = `${slug(PERIOD_TITLE[period.kind])}${who}.${period.from}_${period.to}${withSources ? "" : "_no_sources"}.pdf`;
+  const filename = `${slug(PERIOD_TITLE[period.kind])}${who}.${period.from}_${period.to}${links ? "" : "_no_sources"}.pdf`;
   return { filename, pdf: Buffer.from(pdf) };
 }

@@ -1551,6 +1551,7 @@
           "remove": "Remove",
           "add": "Add an office"
         },
+        "links": {"title": "Source links", "hint": "Tick the reports that may print the link under each story. Unticked: no links, and web addresses inside story text are removed too — whatever is chosen when downloading.", "WEEKLY": "Weekly", "MONTHLY": "Monthly", "CUSTOM": "Six-week (custom dates)", "YEARLY": "Yearly"},
         "footer": "Footer on every page",
         "save": "Save as default",
         "saving": "Saving…",

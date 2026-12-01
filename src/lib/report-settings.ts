@@ -1,3 +1,4 @@
+import type { PeriodKind } from "@/lib/report-periods";
 import type { ThreatLevel } from "@/lib/report-shape";
 
 /**
@@ -71,6 +72,12 @@ export type ReportSettings = {
   };
   /** Bottom of every page; one line each. */
   footer: string;
+  /**
+   * Whether each report kind may print source links (Harekar, 1 Dec 2026:
+   * no links on Weekly reports). Off means no links whatever the download
+   * option, and web addresses inside story text are taken out too.
+   */
+  sourceLinks: Record<PeriodKind, boolean>;
 };
 
 const standard: SectionSetting[] = SECTION_KEYS.map((key) => ({ key, show: true }));
@@ -133,6 +140,7 @@ export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
     ],
   },
   footer: "CONFIDENTIAL\nWWW.HAREKARGROUP.COM",
+  sourceLinks: { WEEKLY: false, MONTHLY: true, YEARLY: true, CUSTOM: true },
 };
 
 const LEVELS = new Set(["LOW", "MODERATE", "HIGH", "CRITICAL"]);
@@ -215,6 +223,12 @@ export function resolveReportSettings(stored: unknown): ReportSettings {
       offices,
     },
     footer: str(s.footer, d.footer, 300),
+    sourceLinks: {
+      WEEKLY: obj(s.sourceLinks).WEEKLY === undefined ? d.sourceLinks.WEEKLY : obj(s.sourceLinks).WEEKLY === true,
+      MONTHLY: obj(s.sourceLinks).MONTHLY === undefined ? d.sourceLinks.MONTHLY : obj(s.sourceLinks).MONTHLY === true,
+      YEARLY: obj(s.sourceLinks).YEARLY === undefined ? d.sourceLinks.YEARLY : obj(s.sourceLinks).YEARLY === true,
+      CUSTOM: obj(s.sourceLinks).CUSTOM === undefined ? d.sourceLinks.CUSTOM : obj(s.sourceLinks).CUSTOM === true,
+    },
   };
 }
 

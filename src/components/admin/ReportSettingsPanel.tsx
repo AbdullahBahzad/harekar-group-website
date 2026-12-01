@@ -318,6 +318,21 @@ export default function ReportSettingsPanel({ initial, photoVersion }: { initial
               )}
             </Group>
 
+            <Group title={t("links.title")} hint={t("links.hint")}>
+              <div className="flex flex-wrap gap-4">
+                {(["WEEKLY", "MONTHLY", "CUSTOM", "YEARLY"] as const).map((kind) => (
+                  <label key={kind} className="flex cursor-pointer items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={cfg.sourceLinks[kind]}
+                      onChange={(e) => set("sourceLinks", { ...cfg.sourceLinks, [kind]: e.target.checked })}
+                    />
+                    {t(`links.${kind}`)}
+                  </label>
+                ))}
+              </div>
+            </Group>
+
             <Group title={t("footer")}>
               <textarea value={cfg.footer} onChange={(e) => set("footer", e.target.value)} className={`${area} min-h-14`} rows={2} />
             </Group>

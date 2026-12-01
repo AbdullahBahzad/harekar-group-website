@@ -279,13 +279,22 @@ function OverviewMap({ mode, width, height }: { mode: "KURDISTAN" | "IRAQ"; widt
   );
 }
 
+/** Story text with its web addresses taken out, for a report printed without links. */
+function withoutLinks(text: string): string {
+  return text
+    .replace(/(read the full [^:]*:\s*)?(https?:\/\/|www\.)\S+/gi, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([.,;:])/g, "$1")
+    .trim();
+}
+
 function EventEntry({ item, withSources }: { item: ReportNewsItem; withSources: boolean }) {
   return (
     <View style={styles.event} wrap={false}>
       <Text style={[styles.eventTitle, rtlAlign(item.title)]}>
         {isRtl(item.title) ? item.title.trim() : item.title.trim().replace(/[.]?$/, ".")}
       </Text>
-      <Text style={[styles.eventBody, rtlAlign(item.body)]}>{item.body}</Text>
+      <Text style={[styles.eventBody, rtlAlign(item.body)]}>{withSources ? item.body : withoutLinks(item.body)}</Text>
       {withSources && item.url && (
         <Link src={item.url} style={styles.eventUrl}>
           {item.url}
@@ -481,7 +490,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
                 {props.trends.map((line, i) => (
                   <View key={i} style={{ flexDirection: "row", marginBottom: 4 }}>
                     <Text style={{ width: 12, fontSize: 10.5 }}>•</Text>
-                    <Text style={{ flex: 1, fontSize: 10.5, lineHeight: 1.3 }}>{line}</Text>
+                    <Text style={{ flex: 1, fontSize: 10.5, lineHeight: 1.3, textAlign: "justify" }}>{line}</Text>
                   </View>
                 ))}
               </View>
