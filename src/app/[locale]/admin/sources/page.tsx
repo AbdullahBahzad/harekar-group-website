@@ -12,6 +12,7 @@ import OwnModelPanel from "@/components/admin/OwnModelPanel";
 import { MIN_STORIES, type StoryModel } from "@/lib/story-model";
 import { setLearned, learnedTypeWords, type LearnedTerm } from "@/lib/learned";
 import { resolveReportSettings } from "@/lib/report-settings";
+import { loadHistoryIndex } from "@/lib/history-index";
 
 export default async function SourcesStation({
   params,
@@ -50,6 +51,7 @@ export default async function SourcesStation({
         aorName: true,
         aorGovernorates: true,
         aorArea: true,
+        portalEmails: true,
         updatedAt: true,
       },
     })
@@ -84,6 +86,12 @@ export default async function SourcesStation({
   ]);
   const ownModel = (modelRow?.data ?? null) as StoryModel | null;
 
+  // Every saved report for History's columns; an index that cannot load reads as none.
+  const historyEntries = await loadHistoryIndex().catch((error) => {
+    console.error("Could not load the History index", error);
+    return [];
+  });
+
   // Report settings — none saved yet (or no table yet) reads as the defaults.
   const reportSettings = await prisma.reportSettings
     .findUnique({ where: { id: "default" }, select: { data: true, updatedAt: true } })
@@ -107,6 +115,8 @@ export default async function SourcesStation({
         watchlist={watchlist}
         clients={clients.map(({ id, name, hasLogo }) => ({ id, name, hasLogo }))}
         learned={learned}
+        historyEntries={historyEntries}
+        sourceLinks={resolveReportSettings(reportSettings?.data).sourceLinks}
       />
       <div className="mt-6">
         <ReportClientsPanel clients={clients} />

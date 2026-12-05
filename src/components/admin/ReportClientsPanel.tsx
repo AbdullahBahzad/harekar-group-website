@@ -16,6 +16,7 @@ export type ReportClientRow = {
   aorName: string | null;
   aorGovernorates: string[];
   aorArea: AorArea | null;
+  portalEmails: string[];
   updatedAt: string;
 };
 
@@ -248,6 +249,19 @@ function ClientForm({ client, onDone }: { client?: ReportClientRow; onDone: () =
           ))}
         </div>
       </fieldset>
+
+      <label className="block">
+        <span className="text-bone/60 mb-1 block text-[11px]">{t("portalEmails")}</span>
+        <textarea
+          name="portalEmails"
+          dir="ltr"
+          rows={2}
+          defaultValue={client?.portalEmails.join("\n") ?? ""}
+          placeholder="security@client.com"
+          className={`${input} min-h-16 py-2 text-start`}
+        />
+        <span className="text-bone/45 mt-1 block text-[11px]">{t("portalEmailsHint")}</span>
+      </label>
 
       <AorAreaDrawer initial={client?.aorArea ?? null} />
 

@@ -910,6 +910,8 @@ model ReportClient {
   aorGovernorates  String[] @default([])
   /// The AOR's outline (an oil block, a site), drawn in the admin: [longitude, latitude] points.
   aorArea          Json?
+  /// Client-portal accounts (emails) of this client: their own exports carry its logo, area and numbers.
+  portalEmails     String[] @default([])
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 }
@@ -950,4 +952,25 @@ model StoryModel {
   id        String   @id @default("default")
   data      Json
   updatedAt DateTime @updatedAt
+}
+
+/// "Short Summaries of Major Events in Kurdistan" saved as a report of its own
+/// (client, Nov 2026): made from a Daily Security Report, then edited, kept,
+/// downloaded and deleted on its own. `items` holds its bullets as
+/// ReportNewsItem objects (title, shortSummary, region, places …).
+model ShortSummary {
+  id              String      @id @default(cuid())
+  /// The day it reports on; may be changed by hand.
+  date            DateTime
+  sourceReportId  String?
+  clientId        String?
+  kurdistanThreat ThreatLevel @default(MODERATE)
+  iraqThreat      ThreatLevel @default(HIGH)
+  items           Json
+  createdById     String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([date])
+  @@index([createdAt])
 }

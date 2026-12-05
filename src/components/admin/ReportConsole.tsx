@@ -7,14 +7,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { formatDate } from "@/lib/admin-format";
 import Panel from "@/components/admin/Panel";
 import EventEditor from "@/components/admin/EventEditor";
-import ReportExport from "@/components/admin/ReportExport";
+import HistoryBrowser from "@/components/news/HistoryBrowser";
+import CleanStoriesButton from "@/components/admin/CleanStoriesButton";
+import { loadConsoleReport } from "@/app/[locale]/admin/sources/history-actions";
+import type { HistoryEntry } from "@/lib/history-index";
+import type { PeriodKind } from "@/lib/report-periods";
 import HeadlineBrowser from "@/components/admin/HeadlineBrowser";
-import dynamic from "next/dynamic";
-import { NO_NEWS_FILTERS, NewsFilters, filtersActive, type NewsFilterState } from "@/components/news/NewsFilters";
-import { ReportTags, historyPins, matchingItems } from "@/components/news/ReportHistory";
 
 // Leaflet touches `window` at import time.
-const ReportEventMap = dynamic(() => import("@/components/portal/ReportEventMap"), { ssr: false });
 import { Link } from "@/i18n/navigation";
 import {
   generateReportDraft,
@@ -87,6 +87,7 @@ function newRow(region: Region = "KURDISTAN"): SourceRow {
  * separate, explicit act.
  */
 const NO_LEARNED: LearnedTerm[] = [];
+const DEFAULT_LINKS: Record<PeriodKind, boolean> = { WEEKLY: false, MONTHLY: true, YEARLY: true, CUSTOM: true };
 
 export default function ReportConsole({
   reports,
@@ -97,6 +98,8 @@ export default function ReportConsole({
   watchlist = EMPTY_WATCHLIST,
   clients = [],
   learned = NO_LEARNED,
+  historyEntries = [],
+  sourceLinks = DEFAULT_LINKS,
 }: {
   reports: ConsoleReport[];
   canGenerate: boolean;
@@ -108,11 +111,14 @@ export default function ReportConsole({
   clients?: { id: string; name: string; hasLogo: boolean }[];
   /** What the auto-filing learned from analysts' corrections — see `learned.ts`. */
   learned?: LearnedTerm[];
+  /** Every saved report, for History's columns — see `history-index.ts`. */
+  historyEntries?: HistoryEntry[];
+  /** Report settings: which report kinds may print source links. */
+  sourceLinks?: Record<PeriodKind, boolean>;
 }) {
   // The browser files headlines too (the fetch list, "Auto-fill"), with the same lessons as the server.
   setLearned(learned);
   const t = useTranslations("admin");
-  const v = useTranslations("reportVocab");
   const locale = useLocale();
   const [sources, setSources] = useState<SourceRow[]>([newRow()]);
   const [draftItems, setDraftItems] = useState<ReportNewsItem[] | null>(null);
@@ -125,11 +131,7 @@ export default function ReportConsole({
   const [savedNotice, setSavedNotice] = useState(false);
   /** The day of the saved report loaded into the editor, if one is. */
   const [editingDate, setEditingDate] = useState<string | null>(null);
-  const [historyFilters, setHistoryFilters] = useState<NewsFilterState>(NO_NEWS_FILTERS);
-  const [historyMapId, setHistoryMapId] = useState<string | null>(null);
   /** The client whose logo goes on downloaded PDFs; "" for none. */
-  const [pdfClient, setPdfClient] = useState("");
-  const clientQuery = pdfClient ? `client=${encodeURIComponent(pdfClient)}` : "";
   const [isPending, startTransition] = useTransition();
 
   // Kept separate from `isPending` above: fetching or pulling headlines
@@ -567,9 +569,6 @@ export default function ReportConsole({
   }
 
   const [emailOpenId, setEmailOpenId] = useState<string | null>(null);
-  const shownReports = reports
-    .map((report) => ({ report, items: matchingItems(historyFilters, report) }))
-    .filter((row) => row.items.length > 0 || !filtersActive(historyFilters));
 
   return (
     <div className="space-y-5">
@@ -1213,146 +1212,41 @@ export default function ReportConsole({
 
       {/* ---- history ------------------------------------------------------ */}
       <Panel label={t("reports.history")}>
-        {reports.length > 0 && (
-          <div className="border-bone/10 border-b p-4">
-            <NewsFilters
-              value={historyFilters}
-              onChange={setHistoryFilters}
-              pins={historyPins(historyFilters, reports)}
-              summary={v("newsFilters.reports", { count: shownReports.length })}
-              wide
-            />
-            {clients.length > 0 && (
-              <label className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-bone/60">{t("reports.clients.logoOnPdf")}</span>
-                <select
-                  value={pdfClient}
-                  onChange={(e) => setPdfClient(e.target.value)}
-                  className="border-bone/16 text-bone focus:border-gold min-h-9 cursor-pointer rounded-md border bg-white px-2 text-xs outline-none"
+        <div className="p-4">
+          <HistoryBrowser
+            mode="admin"
+            entries={historyEntries}
+            clients={clients.map(({ id, name }) => ({ id, name }))}
+            sourceLinks={sourceLinks}
+            onEditDaily={(id) =>
+              startTransition(async () => {
+                const report = await loadConsoleReport(id);
+                if (report) handleEdit(report);
+              })
+            }
+            onDeleteDaily={(id) => handleDelete(id)}
+            dailyExtras={(id) => (
+              <div className="mt-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEmailOpenId(emailOpenId === id ? null : id)}
+                  aria-expanded={emailOpenId === id}
+                  className="border-bone/20 text-bone/70 hover:border-gold hover:text-gold-deep inline-flex min-h-8 cursor-pointer items-center rounded-md border bg-white px-2.5 text-[11px] transition-colors"
                 >
-                  <option value="">{t("reports.clients.noClientLogo")}</option>
-                  {clients
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-            )}
-            <ReportExport clientId={pdfClient} />
-          </div>
-        )}
-        <ul className="divide-bone/6 divide-y">
-          {reports.length === 0 && (
-            <li className="text-bone/50 px-4 py-6 text-sm">
-              {t("reports.historyEmpty")}
-            </li>
-          )}
-          {reports.length > 0 && shownReports.length === 0 && (
-            <li className="text-bone/50 px-4 py-6 text-sm">{v("newsFilters.noReports")}</li>
-          )}
-          {shownReports.map(({ report, items: matched }) => (
-            <li
-              key={report.id}
-              className="flex flex-wrap items-center gap-3 px-4 py-3"
-            >
-              <span className="text-bone/85 flex-1 text-sm">
-                {formatDate(new Date(report.date), locale, {
-                  weekday: "long",
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                })}
-              </span>
-              <span className="text-bone/50 text-xs">
-                {t("reports.itemCount", {
-                  count: report.content.items.length,
-                })}
-              </span>
-              <span className="text-bone/56 text-xs">
-                {t("reports.threatSummary", {
-                  kurdistan: t(`reports.threat.${report.kurdistanThreat}`),
-                  iraq: t(`reports.threat.${report.iraqThreat}`),
-                })}
-              </span>
-              {report.createdByName && (
-                <span className="text-bone/56 hidden text-xs sm:inline">
-                  {report.createdByName}
-                </span>
-              )}
-              <div className="w-full">
-                <ReportTags items={matched} />
+                  {t("reports.emailReport")}
+                </button>
+                {emailOpenId === id && (
+                  <div className="mt-2">
+                    <EmailReportForm reportId={id} onSent={() => setEmailOpenId(null)} />
+                  </div>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setHistoryMapId(historyMapId === report.id ? null : report.id)}
-                aria-expanded={historyMapId === report.id}
-                className="border-bone/20 text-bone/70 hover:border-gold hover:text-gold-deep flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors"
-              >
-                {historyMapId === report.id ? v("newsFilters.hideMap") : v("newsFilters.onMap")}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleEdit(report)}
-                disabled={isPending}
-                className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors disabled:opacity-40"
-              >
-                {t("reports.editReport")}
-              </button>
-              <a
-                href={`/api/admin/reports/${report.id}/pdf${clientQuery ? `?${clientQuery}` : ""}`}
-                className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors"
-              >
-                {t("reports.downloadWithSources")}
-              </a>
-              <a
-                href={`/api/admin/reports/${report.id}/pdf?sources=0${clientQuery ? `&${clientQuery}` : ""}`}
-                className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors"
-              >
-                {t("reports.downloadWithoutSources")}
-              </a>
-              <a
-                href={`/api/admin/reports/${report.id}/pdf?style=short${clientQuery ? `&${clientQuery}` : ""}`}
-                className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors"
-              >
-                {t("reports.shortSummariesPdf")}
-              </a>
-              <button
-                type="button"
-                onClick={() =>
-                  setEmailOpenId(emailOpenId === report.id ? null : report.id)
-                }
-                aria-expanded={emailOpenId === report.id}
-                className="border-bone/20 text-bone/70 hover:border-gold hover:text-gold-deep flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors"
-              >
-                {t("reports.emailReport")}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleDelete(report.id)}
-                disabled={isPending}
-                className="border-status-critical/40 text-status-critical hover:bg-status-critical hover:text-ink flex min-h-11 cursor-pointer items-center border px-3 text-xs transition-colors disabled:opacity-40"
-              >
-                {t("common.delete")}
-              </button>
-
-              {historyMapId === report.id && (
-                <div className="w-full">
-                  <ReportEventMap items={matched} compact />
-                </div>
-              )}
-              {emailOpenId === report.id && (
-                <div className="w-full">
-                  <EmailReportForm
-                    reportId={report.id}
-                    onSent={() => setEmailOpenId(null)}
-                  />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+            )}
+          />
+          <div className="mt-4">
+            <CleanStoriesButton />
+          </div>
+        </div>
       </Panel>
     </div>
   );

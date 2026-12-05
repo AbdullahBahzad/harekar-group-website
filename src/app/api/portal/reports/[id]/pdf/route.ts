@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { renderSavedReportPdf, wantsSources } from "@/lib/pdf/saved-report";
+import { portalReportClientId } from "@/lib/portal/report-client";
 
 /**
  * Renders a saved Daily Security Report as the branded PDF, for the client
@@ -24,8 +25,11 @@ export async function GET(
 
   let rendered: Awaited<ReturnType<typeof renderSavedReportPdf>>;
   try {
+    // The viewer's own client logo, when their account is linked to a report client (`logo=0` leaves it off).
+    const own = new URL(request.url).searchParams.get("logo") === "0" ? null : await portalReportClientId(session.user.email);
     rendered = await renderSavedReportPdf(id, {
       withSources: wantsSources(request),
+      clientId: own,
     });
   } catch (error) {
     console.error("Failed to render portal report PDF", error);
@@ -36,7 +40,7 @@ export async function GET(
   return new NextResponse(new Uint8Array(rendered.pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${rendered.filename}"`,
+      "Content-Disposition": `${new URL(request.url).searchParams.get("inline") === "1" ? "inline" : "attachment"}; filename="${rendered.filename}"`,
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "private, no-store",
     },

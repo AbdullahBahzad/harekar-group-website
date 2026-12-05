@@ -152,3 +152,35 @@ export async function renderPeriodReportPdf(
   const filename = `${slug(PERIOD_TITLE[period.kind])}${who}.${period.from}_${period.to}${links ? "" : "_no_sources"}.pdf`;
   return { filename, pdf: Buffer.from(pdf) };
 }
+
+/** A saved Short Summaries report (`ShortSummary`), as its PDF. A `clientId` given here replaces the one it was made for. */
+export async function renderSavedShortSummaryPdf(
+  id: string,
+  { clientId, portalClientId }: { clientId?: string | null; portalClientId?: string | null } = {},
+): Promise<{ filename: string; pdf: Buffer } | null> {
+  const row = await prisma.shortSummary.findUnique({ where: { id } }).catch(() => null);
+  if (!row) return null;
+  // In the portal, only Short Summaries made for no client or for the viewer's own client.
+  if (portalClientId !== undefined && row.clientId && row.clientId !== portalClientId) return null;
+  const [client, { logo }, settings] = await Promise.all([
+    loadReportClient(clientId === undefined ? row.clientId : clientId),
+    readReportAssets(),
+    loadReportSettings(),
+  ]);
+  const day = row.date.toISOString().slice(0, 10);
+  const items = (Array.isArray(row.items) ? row.items : []) as unknown as Parameters<typeof ShortSummariesDocument>[0]["items"];
+  const pdf = await renderToBuffer(
+    ShortSummariesDocument({
+      date: row.date,
+      dateLabel: formatCoverDate(row.date),
+      kurdistanThreat: row.kurdistanThreat as ThreatLevel,
+      iraqThreat: row.iraqThreat as ThreatLevel,
+      items,
+      client,
+      logo,
+      harekarEmergency: settings.contacts.emergency,
+    }),
+  );
+  const who = client ? `_${slug(client.name)}` : "";
+  return { filename: `Short_Summaries_of_Major_Events_in_Kurdistan${who}.${day}.pdf`, pdf: Buffer.from(pdf) };
+}

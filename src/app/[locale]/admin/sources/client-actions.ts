@@ -73,6 +73,15 @@ export async function saveReportClient(formData: FormData): Promise<ReportClient
     aorGovernorates: [...new Set(aorGovernorates)],
     // No outline (or fewer than three points) clears it.
     aorArea: parseAorArea(formData.get("aorArea")) ?? Prisma.DbNull,
+    // Client-portal accounts of this client: one email per line (or comma).
+    portalEmails: [
+      ...new Set(
+        String(formData.get("portalEmails") ?? "")
+          .split(/[\s,;]+/)
+          .map((e) => e.trim().toLowerCase())
+          .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)),
+      ),
+    ].slice(0, 50),
     ...(logo ?? {}),
   };
 
