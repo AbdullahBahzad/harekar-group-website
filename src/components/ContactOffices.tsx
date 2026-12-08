@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { COMPANY_EMAIL, offices } from "@/data/offices";
+import { COMPANY_EMAIL } from "@/data/offices";
+import type { VisibleOffice } from "@/lib/site-offices";
 import { cn } from "@/lib/utils";
 
 /**
@@ -24,10 +25,6 @@ function embedUrl(query: string, locale: string) {
   return `https://www.google.com/maps/embed?origin=mfe&pb=!1m3!2m1!1s${place}!6i14!3m1!1s${locale}!5m1!1s${locale}`;
 }
 
-/** Tab order, as on the company's own site, with Zakho added last. */
-const TAB_ORDER = ["erbil", "duhok", "sulaymaniyah", "zakho"];
-const tabs = [...offices].sort((a, b) => TAB_ORDER.indexOf(a.id) - TAB_ORDER.indexOf(b.id));
-
 /**
  * The contact block: a tab per office above, the enquiry form (`children`)
  * on one side and the chosen office's map on the other.
@@ -36,10 +33,10 @@ const tabs = [...offices].sort((a, b) => TAB_ORDER.indexOf(a.id) - TAB_ORDER.ind
  * and one iframe shared by every tab rather than one per office, since a Maps
  * frame is heavy and only one is ever looked at.
  */
-export default function ContactOffices({ children }: { children: ReactNode }) {
+export default function ContactOffices({ children, offices: tabs }: { children: ReactNode; offices: VisibleOffice[] }) {
   const t = useTranslations("contact.offices");
   const locale = useLocale();
-  const [active, setActive] = useState(tabs[0].id);
+  const [active, setActive] = useState(tabs[0]?.id ?? "");
 
   /*
    * `#contact-<office>` in the address (linked from the header's Contact
@@ -54,12 +51,12 @@ export default function ContactOffices({ children }: { children: ReactNode }) {
     queueMicrotask(sync);
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
-  }, []);
-  const office = offices.find((o) => o.id === active) ?? offices[0];
+  }, [tabs]);
+  // Every office hidden in admin: the form alone.
+  const office = tabs.find((o) => o.id === active) ?? tabs[0];
+  if (!office) return <div className="bg-surface border-bone/10 mx-auto max-w-3xl rounded-3xl border p-6 sm:p-8">{children}</div>;
 
-  // Coordinates are stored [lon, lat]; Google wants "lat,lng".
-  const [lon, lat] = office.coordinates;
-  const src = embedUrl(office.mapQuery ?? `${lat},${lon}`, locale);
+  const src = embedUrl(office.place, locale);
 
   return (
     <div className="relative">
@@ -88,7 +85,7 @@ export default function ContactOffices({ children }: { children: ReactNode }) {
                   selected ? "bg-gold text-ink shadow-sm" : "text-bone/70 hover:bg-white hover:text-bone",
                 )}
               >
-                {t(entry.id)}
+                {entry.name}
               </button>
             );
           })}
@@ -107,7 +104,7 @@ export default function ContactOffices({ children }: { children: ReactNode }) {
             // Re-keyed per office so switching replaces the frame outright.
             key={office.id}
             src={src}
-            title={t("mapTitle", { city: t(office.id) })}
+            title={t("mapTitle", { city: office.name })}
             className="block h-full min-h-[22rem] w-full"
             style={{ border: 0 }}
             loading="lazy"

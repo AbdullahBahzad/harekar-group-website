@@ -4,6 +4,7 @@ import { Link } from "@/i18n/navigation";
 import { CAREERS_EMAIL, COMPANY_EMAIL } from "@/data/offices";
 import { pick, shown, type getSiteContent } from "@/lib/site-content";
 import type { Locale } from "@/i18n/routing";
+import { visibleOffices } from "@/lib/site-offices";
 
 /** Every page that has its own route, in reading order. */
 const pages = [
@@ -36,7 +37,6 @@ export default function SiteFooter({
   const t = useTranslations("footer");
   const tBrand = useTranslations("brand");
   const tNav = useTranslations("nav");
-  const tOffices = useTranslations("contact.offices");
   const locale = useLocale() as Locale;
 
   return (
@@ -82,13 +82,15 @@ export default function SiteFooter({
                 </a>
               </span>
             </li>
+            {visibleOffices(content, locale).length > 0 && (
             <li className="flex items-center gap-2.5">
               <svg viewBox="0 0 20 20" className="text-gold size-4 shrink-0" fill="none" aria-hidden>
                 <path d="M10 17.5s5.5-4.6 5.5-9a5.5 5.5 0 0 0-11 0c0 4.4 5.5 9 5.5 9Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
                 <circle cx="10" cy="8.5" r="2" stroke="currentColor" strokeWidth="1.5" />
               </svg>
-              {tOffices("erbil")} · {tOffices("duhok")} · {tOffices("sulaymaniyah")} · {tOffices("zakho")}
+              {visibleOffices(content, locale).map((o) => o.name).join(" · ")}
             </li>
+            )}
           </ul>
 
           {SOCIAL.length > 0 && (

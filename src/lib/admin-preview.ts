@@ -259,6 +259,7 @@ export const sampleSiteContent = {
   texts: null,
   notifyContact: [] as string[],
   notifyCareers: [] as string[],
+  offices: null,
   teamEyebrowEn: null, teamEyebrowAr: null, teamEyebrowKu: null,
   teamTitleEn: null, teamTitleAr: null, teamTitleKu: null,
   teamSubtitleEn: null, teamSubtitleAr: null, teamSubtitleKu: null,

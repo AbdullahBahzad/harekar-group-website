@@ -86,7 +86,14 @@ export const SITE_CONTENT_KEYS: Record<string, string> = {
   planYearlyBlurb: "pro.plans.yearly.blurb",
 };
 
-const OWN_STATION_PREFIXES = ["services.items.", "faq.items.", "careers.benefits.", "stats.items."];
+const OWN_STATION_PREFIXES = [
+  "services.items.",
+  "faq.items.",
+  "careers.benefits.",
+  "stats.items.",
+  // Office names are edited in admin › Offices.
+  ...["erbil", "duhok", "sulaymaniyah", "zakho"].map((id) => `contact.offices.${id}`),
+];
 const EDITED_IN_SITE_CONTENT = new Set(Object.values(SITE_CONTENT_KEYS));
 
 type Tree = { [key: string]: unknown };

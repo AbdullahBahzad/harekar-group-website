@@ -861,7 +861,8 @@
       "media": "Media",
       "console": "Console",
       "team": "Team",
-      "texts": "All texts"
+      "texts": "All texts",
+      "offices": "Offices"
     },
     "common": {
       "save": "Save",
@@ -1829,6 +1830,29 @@
       "notConfigured": "Email sending is not set up on the server yet. Missing:",
       "testSent": "Test email sent to:",
       "testFailed": "The test email could not be sent. The server log has the reason (check the email account settings)."
+    },
+    "offices": {
+      "title": "Offices",
+      "intro": "The office tabs and map in the Contact section (home page and Contact page), and the office names in the footer. Change a name or where its map points, hide an office, move it, remove it or add a new one, then save.",
+      "name": "Name",
+      "place": "Map location",
+      "show": "Show",
+      "preview": "Show on map",
+      "up": "Move up",
+      "down": "Move down",
+      "remove": "Delete",
+      "add": "Add an office",
+      "save": "Save offices",
+      "confirmRemove": "Delete the office “{name}”?",
+      "mapOf": "Map preview:",
+      "noPreview": "Type a map location to see it here.",
+      "placeHint": "Map location: the office's name as listed on Google Maps (best — the pin shows the company's name), an address, or coordinates like 36.2103, 43.9737. You can also paste a full Google Maps link from your browser's address bar; short share links (maps.app.goo.gl) do not work.",
+      "errors": {
+        "name": "Office {office}: the English name is needed.",
+        "place": "Office {office}: the map location is needed.",
+        "shortLink": "Office {office}: this link can't be read. Open it, then copy the full link from the browser's address bar, or type the place name.",
+        "failed": "Could not save. Please try again."
+      }
     }
   },
   "reports": {

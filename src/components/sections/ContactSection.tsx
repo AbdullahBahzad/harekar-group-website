@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import ContactOffices from "@/components/ContactOffices";
+import { visibleOffices } from "@/lib/site-offices";
 import Reveal from "@/components/Reveal";
 import RevealText from "@/components/RevealText";
 import { pick, shown, type getSiteContent } from "@/lib/site-content";
@@ -54,7 +55,7 @@ export default function ContactSection({
         )}
 
         <Reveal delay={0.15} className="mt-10">
-          <ContactOffices>
+          <ContactOffices offices={visibleOffices(content, locale)}>
             <ContactForm />
           </ContactOffices>
         </Reveal>

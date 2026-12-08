@@ -645,6 +645,8 @@ model SiteContent {
   /// Who gets an email for each new contact message / job application (admin › Messages, Applications). Empty: MAIL_TO.
   notifyContact         String[] @default([])
   notifyCareers         String[] @default([])
+  /// The offices on the contact map (admin › Offices); null: the shipped four.
+  offices               Json?
 
   // ---- our team (About page) ----
   /// The whole Our Team part of the About page, and its heading above the people.

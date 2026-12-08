@@ -25,6 +25,12 @@ const icon = {
       <rect x="2.75" y="11.25" width="6.5" height="6" rx="1.25" stroke="currentColor" />
     </svg>
   ),
+  offices: (
+    <svg viewBox="0 0 20 20" fill="none" strokeWidth="1.5" aria-hidden>
+      <path d="M10 17.5s5.5-4.6 5.5-9a5.5 5.5 0 0 0-11 0c0 4.4 5.5 9 5.5 9Z" stroke="currentColor" strokeLinejoin="round" />
+      <circle cx="10" cy="8.5" r="2" stroke="currentColor" />
+    </svg>
+  ),
   texts: (
     <svg viewBox="0 0 20 20" fill="none" strokeWidth="1.5" aria-hidden>
       <path d="M3.75 5.25V3.75h8.5v1.5M8 3.75v12.5M6.25 16.25h3.5M12.5 10.25v-1.5h4v1.5M14.5 8.75v7.5M13.5 16.25h2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
@@ -139,6 +145,7 @@ const groups: Group[] = [
       { href: "/admin/content", labelKey: "siteContent", icon: icon.content },
       { href: "/admin/texts", labelKey: "texts", icon: icon.texts },
       { href: "/admin/media", labelKey: "media", icon: icon.media },
+      { href: "/admin/offices", labelKey: "offices", icon: icon.offices },
       { href: "/admin/intelligence", labelKey: "intelligence", icon: icon.map },
       { href: "/admin/services", labelKey: "services", icon: icon.services },
       { href: "/admin/clients", labelKey: "clients", icon: icon.clients },
