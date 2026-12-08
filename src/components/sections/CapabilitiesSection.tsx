@@ -44,7 +44,12 @@ function ServiceCard({
             </span>
           )}
         </span>
-        <span className="text-gold-deep mt-4 block text-sm font-bold">{groupLabel}</span>
+        <span className="text-gold-deep mt-4 block text-sm font-bold">
+          {groupLabel}
+          {service.cities.length > 0 && (
+            <span className="text-bone/60 font-normal"> · {service.cities.map((c) => c.name).join(", ")}</span>
+          )}
+        </span>
         <span className="font-display text-bone mt-1 line-clamp-2 text-lg leading-snug font-bold transition-colors">
           {service.title}
         </span>

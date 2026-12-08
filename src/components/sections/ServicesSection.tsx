@@ -2,7 +2,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { getPublishedServices } from "@/lib/services";
 import { Link } from "@/i18n/navigation";
 import Reveal from "@/components/Reveal";
-import ServicesSlider from "@/components/ServicesSlider";
+import ServicesByCity from "@/components/ServicesByCity";
 import SectionIntro from "@/components/SectionIntro";
 
 /**
@@ -32,7 +32,7 @@ export default async function ServicesSection({
 
       {/* The service slider — full-bleed so the row of cards can run edge to edge. */}
       <div className="mt-12">
-        <ServicesSlider services={services} />
+        <ServicesByCity services={services} />
       </div>
 
       <div className="mx-auto max-w-7xl">

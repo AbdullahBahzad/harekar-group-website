@@ -34,10 +34,14 @@ export type ConsoleService = {
   published: boolean;
   /** Marked "Coming soon" on the site. Absent in the preview's sample data. */
   comingSoon?: boolean;
+  /** Office ids where it is offered. Absent in the preview's sample data. */
+  cities?: string[];
   sortOrder: number;
   /** Gallery photos after the main one. Absent in the preview's sample data. */
   gallery?: { id: string; url: string }[];
 };
+
+type CityOption = { id: string; name: string; shown: boolean };
 
 /** Stored group values. The label each one shows comes from `admin.services.groups`. */
 const GROUP_IDS = ["protection", "response", "logistics"] as const;
@@ -54,10 +58,13 @@ export default function ServiceConsole({
   services,
   canSeed,
   iconNames,
+  cities,
 }: {
   services: ConsoleService[];
   canSeed: boolean;
   iconNames: string[];
+  /** The offices from admin › Offices, as the cities a service can be offered in. */
+  cities: CityOption[];
 }) {
   const t = useTranslations("admin");
   const [editing, setEditing] = useState<string | null>(null);
@@ -132,6 +139,9 @@ export default function ServiceConsole({
                     <span className="text-bone/60 block truncate text-xs">
                       <span dir="ltr">{service.slug}</span> ·{" "}
                       {t(`services.groups.${service.group}`)}
+                      {service.cities && service.cities.length > 0 && (
+                        <> · {cities.filter((c) => service.cities?.includes(c.id)).map((c) => c.name).join(", ")}</>
+                      )}
                     </span>
                   </span>
 
@@ -162,6 +172,7 @@ export default function ServiceConsole({
           key={selected?.id ?? "new"}
           service={selected ?? undefined}
           iconNames={iconNames}
+          cities={cities}
           onClose={() => {
             setCreating(false);
             setEditing(null);
@@ -181,10 +192,12 @@ export default function ServiceConsole({
 function ServiceEditor({
   service,
   iconNames,
+  cities,
   onClose,
 }: {
   service?: ConsoleService;
   iconNames: string[];
+  cities: CityOption[];
   onClose: () => void;
 }) {
   const t = useTranslations("admin");
@@ -316,6 +329,28 @@ function ServiceEditor({
           title={<input name="titleKu" defaultValue={service?.titleKu ?? ""} dir="rtl" autoComplete="off" className={inputClass} />}
           description={<textarea name="descriptionKu" defaultValue={service?.descriptionKu ?? ""} dir="rtl" rows={3} className={`${inputClass} resize-y`} />}
         />
+
+        <fieldset className="border-bone/12 space-y-2 border p-3">
+          <legend className="text-bone/70 px-1 text-xs font-semibold">{t("services.cities")}</legend>
+          <p className="text-bone/50 text-[11px]">{t("services.citiesHint")}</p>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {cities.map((city) => (
+              <label key={city.id} className="flex cursor-pointer items-center gap-2">
+                <input
+                  type="checkbox"
+                  name="cities"
+                  value={city.id}
+                  defaultChecked={service?.cities?.includes(city.id) ?? false}
+                  className="accent-gold size-4 cursor-pointer"
+                />
+                <span className="text-bone/80 text-sm">
+                  {city.name}
+                  {!city.shown && <span className="text-bone/45 ms-1 text-[11px]">({t("common.hidden")})</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         <div className="flex flex-wrap items-center gap-5">
           <label className="flex cursor-pointer items-center gap-2.5">

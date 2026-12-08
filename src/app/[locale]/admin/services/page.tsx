@@ -3,6 +3,8 @@ import { requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { serviceGroups } from "@/data/services";
 import { orPreview, sampleServices } from "@/lib/admin-preview";
+import { getSiteContent } from "@/lib/site-content";
+import { officesOf } from "@/lib/site-offices";
 import ServiceConsole, {
   type ConsoleService,
 } from "@/components/admin/ServiceConsole";
@@ -37,6 +39,7 @@ export default async function ServicesStation({
           descriptionEn: true, descriptionAr: true, descriptionKu: true,
           imageType: true, published: true, sortOrder: true, updatedAt: true,
           comingSoon: true,
+          cities: true,
           gallery: {
             select: { id: true },
             orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -62,6 +65,7 @@ export default async function ServicesStation({
           : `/services/${row.slug}.webp`,
         published: row.published,
         comingSoon: row.comingSoon,
+        cities: row.cities,
         sortOrder: row.sortOrder,
         gallery: row.gallery.map((image) => ({
           id: image.id,
@@ -87,6 +91,7 @@ export default async function ServicesStation({
         services={services}
         canSeed={!preview && services.length === 0}
         iconNames={iconNames}
+        cities={officesOf(await getSiteContent()).map((o) => ({ id: o.id, name: o.nameEn, shown: o.show }))}
       />
     </>
   );

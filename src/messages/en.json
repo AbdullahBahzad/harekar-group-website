@@ -175,7 +175,10 @@
     "galleryPrev": "Previous photo",
     "galleryNext": "Next photo",
     "galleryPhoto": "{title}, photo {n} of {total}",
-    "comingSoon": "Coming soon"
+    "comingSoon": "Coming soon",
+    "availableIn": "Available in",
+    "allCities": "All cities",
+    "cityFilter": "Filter services by city"
   },
   "about": {
     "eyebrow": "About Us",
@@ -1216,7 +1219,9 @@
       "galleryRemove": "Remove",
       "galleryFailed": "These photos could not be added: {names}",
       "comingSoon": "Coming soon",
-      "comingSoonLabel": "Coming soon (shows a badge on the site)"
+      "comingSoonLabel": "Coming soon (shows a badge on the site)",
+      "cities": "Cities",
+      "citiesHint": "Tick the cities where this service is offered. The site shows them on the service and in the city filter on the Services page. The cities are the offices in Admin → Offices."
     },
     "clients": {
       "title": "Clients",

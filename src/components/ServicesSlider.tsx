@@ -552,6 +552,20 @@ export default function ServicesSlider({
                   <p className="text-bone/75 mt-4 text-base leading-relaxed text-pretty">
                     {detail.description}
                   </p>
+                  {detail.cities.length > 0 && (
+                    <p className="text-bone/80 mt-4 flex flex-wrap items-center gap-2 text-sm">
+                      <svg viewBox="0 0 20 20" className="text-gold size-4 shrink-0" fill="none" aria-hidden>
+                        <path d="M10 17.5s5.5-4.6 5.5-9a5.5 5.5 0 0 0-11 0c0 4.4 5.5 9 5.5 9Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                        <circle cx="10" cy="8.5" r="2" stroke="currentColor" strokeWidth="1.5" />
+                      </svg>
+                      <span className="font-semibold">{t("availableIn")}</span>
+                      {detail.cities.map((c) => (
+                        <span key={c.id} className="border-gold/40 rounded-full border px-2.5 py-0.5 text-xs font-semibold">
+                          {c.name}
+                        </span>
+                      ))}
+                    </p>
+                  )}
                   <div className="mt-8 flex flex-wrap items-center gap-3">
                     <Link
                       href="/contact"
@@ -713,6 +727,11 @@ function SliderCard({
           <em className="text-gold-deep/80 mt-1 block text-xs italic">
             {group}
           </em>
+          {service.cities.length > 0 && (
+            <span className="text-bone/75 mt-1 block text-[11px]">
+              {service.cities.map((c) => c.name).join(" · ")}
+            </span>
+          )}
         </div>
 
         {service.comingSoon && (

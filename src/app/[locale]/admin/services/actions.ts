@@ -101,6 +101,8 @@ function readCopy(formData: FormData) {
     icon: optional("icon"),
     published: formData.get("published") === "on",
     comingSoon: formData.get("comingSoon") === "on",
+    // Office ids (letters, digits, dashes), one per ticked city.
+    cities: [...new Set(formData.getAll("cities").map(String).filter((c) => /^[a-z0-9-]{1,40}$/.test(c)))],
     sortOrder: Number(formData.get("sortOrder") ?? 0) || 0,
   };
 }

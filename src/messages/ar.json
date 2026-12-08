@@ -175,7 +175,10 @@
     "galleryPrev": "الصورة السابقة",
     "galleryNext": "الصورة التالية",
     "galleryPhoto": "{title}، الصورة {n} من {total}",
-    "comingSoon": "قريباً"
+    "comingSoon": "قريباً",
+    "availableIn": "متوفرة في",
+    "allCities": "كل المدن",
+    "cityFilter": "تصفية الخدمات حسب المدينة"
   },
   "about": {
     "eyebrow": "من نحن",
@@ -1216,7 +1219,9 @@
       "galleryRemove": "حذف",
       "galleryFailed": "تعذّر إضافة هذه الصور: {names}",
       "comingSoon": "قريباً",
-      "comingSoonLabel": "قريباً (تظهر شارة على الموقع)"
+      "comingSoonLabel": "قريباً (تظهر شارة على الموقع)",
+      "cities": "المدن",
+      "citiesHint": "حدّد المدن التي تتوفر فيها هذه الخدمة. يعرضها الموقع على الخدمة وفي فلتر المدن في صفحة الخدمات. المدن هي المكاتب في الإدارة ← المكاتب."
     },
     "clients": {
       "title": "العملاء",

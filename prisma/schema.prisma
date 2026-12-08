@@ -340,6 +340,9 @@ model Service {
   sortOrder  Int     @default(0)
   /// Announced but not offered yet: the site marks it "Coming soon".
   comingSoon Boolean @default(false)
+  /// The cities (office ids from admin › Offices) where this service is
+  /// offered. Empty: no cities are named for it.
+  cities     String[] @default([])
 
   /// Further photos for the service's gallery, shown after the main one.
   gallery ServiceImage[]

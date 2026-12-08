@@ -1,6 +1,9 @@
 import { getTranslations } from "next-intl/server";
 import { logReadFallback, prisma } from "@/lib/prisma";
 import { comingSoonServices, serviceGroups, type ServiceKey } from "@/data/services";
+import { getSiteContent } from "@/lib/site-content";
+import { visibleOffices } from "@/lib/site-offices";
+import type { Locale } from "@/i18n/routing";
 
 /** What both the orbit and the grid need to render one service. */
 export type ResolvedService = {
@@ -15,6 +18,8 @@ export type ResolvedService = {
   gallery: string[];
   /** Announced but not offered yet. */
   comingSoon: boolean;
+  /** The cities it is offered in (shown offices only), in admin order. */
+  cities: { id: string; name: string }[];
   /** Line icon to draw, when one of the known glyphs applies. */
   icon: ServiceKey | null;
 };
@@ -61,6 +66,7 @@ export async function getPublishedServices(
         imageType: true,
         updatedAt: true,
         comingSoon: true,
+        cities: true,
         gallery: {
           select: { id: true },
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -69,6 +75,9 @@ export async function getPublishedServices(
     });
 
     if (rows.length === 0) return staticServices(locale);
+
+    // Cities are the offices of admin › Offices, named in this language.
+    const offices = visibleOffices(await getSiteContent(), locale as Locale);
 
     return rows.map((row) => {
       /*
@@ -102,6 +111,7 @@ export async function getPublishedServices(
         ],
         icon: asIcon(row.icon),
         comingSoon: row.comingSoon,
+        cities: offices.filter((o) => row.cities.includes(o.id)).map((o) => ({ id: o.id, name: o.name })),
       };
     });
   } catch (error) {
@@ -125,6 +135,7 @@ async function staticServices(locale: string): Promise<ResolvedService[]> {
       gallery: [`/services/${key}.webp`],
       icon: key as ServiceKey,
       comingSoon: comingSoonServices.has(key),
+      cities: [],
     })),
   );
 }
