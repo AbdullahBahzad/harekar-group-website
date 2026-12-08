@@ -3,7 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { auth } from "@/auth";
 import { formatPrice, plans } from "@/data/plans";
 import { Link } from "@/i18n/navigation";
-import { getSiteContent, pick } from "@/lib/site-content";
+import { getSiteContent, pick, shown } from "@/lib/site-content";
 import type { Locale } from "@/i18n/routing";
 import { startCheckout } from "./actions";
 
@@ -41,15 +41,25 @@ export default async function ProPage({
 
   return (
     <section className="mx-auto min-h-svh max-w-4xl px-6 py-28">
-      <p className="text-gold-deep/88 text-xs font-semibold tracking-[0.3em] uppercase">
-        {p("proEyebrow", t("eyebrow"))}
-      </p>
-      <h1 className="font-display text-bone mt-6 max-w-2xl text-4xl leading-[1.15] font-bold text-balance sm:text-5xl">
-        {p("proTitle", t("title"))}
-      </h1>
-      <p className="text-bone/70 mt-6 max-w-xl text-base leading-relaxed text-pretty">
-        {p("proSubtitle", t("subtitle"))}
-      </p>
+      {shown(content, "section:pro") && (
+        <>
+          {p("proEyebrow", t("eyebrow")) && (
+            <p className="text-gold-deep/88 text-xs font-semibold tracking-[0.3em] uppercase">
+              {p("proEyebrow", t("eyebrow"))}
+            </p>
+          )}
+          {p("proTitle", t("title")) && (
+            <h1 className="font-display text-bone mt-6 max-w-2xl text-4xl leading-[1.15] font-bold text-balance sm:text-5xl">
+              {p("proTitle", t("title"))}
+            </h1>
+          )}
+          {p("proSubtitle", t("subtitle")) && (
+            <p className="text-bone/70 mt-6 max-w-xl text-base leading-relaxed text-pretty">
+              {p("proSubtitle", t("subtitle"))}
+            </p>
+          )}
+        </>
+      )}
 
       {alreadyPro ? (
         <div className="border-gold/40 bg-surface/20 mt-12 rounded-3xl border p-8">

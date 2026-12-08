@@ -5,6 +5,8 @@ import { useFormStatus } from "react-dom";
 import { useTranslations } from "next-intl";
 import Panel from "@/components/admin/Panel";
 import { saveSiteContent } from "@/app/[locale]/admin/content/actions";
+import StatsEditor from "@/components/admin/StatsEditor";
+import type { SiteStat } from "@/lib/site-stats";
 
 /**
  * `labelKey` indexes `admin.content.fields`, `titleKey` indexes
@@ -15,6 +17,8 @@ type FieldSpec = { field: string; labelKey: string; multiline?: boolean };
 type Section = {
   titleKey: string;
   fields: FieldSpec[];
+  /** Show/hide switches for this section (`admin.content.switches`). */
+  switches?: string[];
   /** Plain (non-locale) figures shown beside this section's labels. */
   valueFields?: { field: string; labelKey: string }[];
 };
@@ -40,6 +44,7 @@ const SECTIONS: Section[] = [
   },
   {
     titleKey: "missionVision",
+    switches: ["showMissionVision"],
     fields: [
       { field: "missionTitle", labelKey: "missionTitle" },
       { field: "missionBody", labelKey: "missionBody", multiline: true },
@@ -48,18 +53,22 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    titleKey: "team",
+    switches: ["showTeam", "showTeamHeading"],
+    fields: [
+      { field: "teamEyebrow", labelKey: "eyebrow" },
+      { field: "teamTitle", labelKey: "title" },
+      { field: "teamSubtitle", labelKey: "subtitle", multiline: true },
+    ],
+  },
+  {
     titleKey: "stats",
     fields: [
-      { field: "statExperienceLabel", labelKey: "statExperienceLabel" },
-      { field: "statPersonnelLabel", labelKey: "statPersonnelLabel" },
-      { field: "statSitesLabel", labelKey: "statSitesLabel" },
-      { field: "statCoverageLabel", labelKey: "statCoverageLabel" },
-    ],
-    valueFields: [
-      { field: "statExperienceValue", labelKey: "statExperienceValue" },
-      { field: "statPersonnelValue", labelKey: "statPersonnelValue" },
-      { field: "statSitesValue", labelKey: "statSitesValue" },
-      { field: "statCoverageValue", labelKey: "statCoverageValue" },
+      { field: "factsEyebrow", labelKey: "eyebrow" },
+      { field: "factsTitle", labelKey: "title" },
+      { field: "factsTitleHighlight", labelKey: "titleHighlight" },
+      { field: "factsIntro", labelKey: "intro", multiline: true },
+      { field: "factsMore", labelKey: "linkText" },
     ],
   },
   {
@@ -133,9 +142,12 @@ const initialSaveState: SaveState = { messageKey: null, error: false };
 export default function SiteContentConsole({
   content,
   initial,
+  stats,
 }: {
   content: Record<string, unknown> | null;
   initial: Record<string, string>;
+  /** The home page's numbers, saved or as published. */
+  stats: SiteStat[];
 }) {
   const t = useTranslations("admin");
   const [state, formAction] = useActionState<SaveState, FormData>(
@@ -149,6 +161,8 @@ export default function SiteContentConsole({
     },
     initialSaveState,
   );
+
+  const hidden: string[] = Array.isArray(content?.hidden) ? (content.hidden as string[]) : [];
 
   const valueOf = (field: string, suffix: "En" | "Ar" | "Ku") => {
     const key = `${field}${suffix}`;
@@ -184,12 +198,37 @@ export default function SiteContentConsole({
           label={t(`content.sections.${section.titleKey}`)}
         >
           <div className="space-y-6 p-5">
+            {!section.switches && section.titleKey !== "plans" && (
+              <label className="text-bone flex cursor-pointer items-center gap-2 text-sm font-semibold">
+                <input
+                  type="checkbox"
+                  name={`show:section:${section.titleKey}`}
+                  defaultChecked={!hidden.includes(`section:${section.titleKey}`)}
+                  className="size-4"
+                />
+                {t("content.showSection")}
+              </label>
+            )}
+            {section.switches && (
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
+                {section.switches.map((field) => (
+                  <label key={field} className="text-bone flex cursor-pointer items-center gap-2 text-sm">
+                    <input type="checkbox" name={field} defaultChecked={content?.[field] !== false} className="size-4" />
+                    {t(`content.switches.${field}`)}
+                  </label>
+                ))}
+              </div>
+            )}
             {section.valueFields && (
               <div className="grid gap-3 sm:grid-cols-2">
                 {section.valueFields.map(({ field, labelKey }) => (
                   <label key={field} className="block">
-                    <span className="text-bone/55 mb-1.5 block text-xs">
+                    <span className="text-bone/55 mb-1.5 flex items-center gap-3 text-xs">
                       {t(`content.fields.${labelKey}`)}
+                      <span className="text-bone/60 flex items-center gap-1.5 text-[11px]">
+                        <input type="checkbox" name={`show:${field}`} defaultChecked={!hidden.includes(field)} className="size-3.5" />
+                        {t("content.showField")}
+                      </span>
                     </span>
                     {/*
                      * A figure like "15+" or "24/7" — the same characters on
@@ -199,7 +238,6 @@ export default function SiteContentConsole({
                       name={field}
                       dir="ltr"
                       defaultValue={plainValueOf(field)}
-                      required
                       autoComplete="off"
                       className={`${inputClass} text-start`}
                     />
@@ -210,8 +248,12 @@ export default function SiteContentConsole({
 
             {section.fields.map(({ field, labelKey, multiline }) => (
               <fieldset key={field} className="border-bone/12 space-y-2 border-s-2 ps-3">
-                <legend className="text-bone/70 px-1 text-xs">
+                <legend className="text-bone/70 flex items-center gap-3 px-1 text-xs">
                   {t(`content.fields.${labelKey}`)}
+                  <label className="text-bone/60 flex cursor-pointer items-center gap-1.5 text-[11px]">
+                    <input type="checkbox" name={`show:${field}`} defaultChecked={!hidden.includes(field)} className="size-3.5" />
+                    {t("content.showField")}
+                  </label>
                 </legend>
 
                 {/*
@@ -229,7 +271,6 @@ export default function SiteContentConsole({
                       name={`${field}En`}
                       dir="ltr"
                       defaultValue={valueOf(field, "En")}
-                      required
                       rows={3}
                       className={`${inputClass} resize-y`}
                     />
@@ -238,7 +279,6 @@ export default function SiteContentConsole({
                       name={`${field}En`}
                       dir="ltr"
                       defaultValue={valueOf(field, "En")}
-                      required
                       autoComplete="off"
                       className={inputClass}
                     />
@@ -300,6 +340,7 @@ export default function SiteContentConsole({
                 </div>
               </fieldset>
             ))}
+            {section.titleKey === "stats" && <StatsEditor initial={stats} />}
           </div>
         </Panel>
       ))}

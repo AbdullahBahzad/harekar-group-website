@@ -3,6 +3,8 @@ import { requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
 import { orPreview, sampleSiteContent } from "@/lib/admin-preview";
 import SiteContentConsole from "@/components/admin/SiteContentConsole";
+import { statsOf } from "@/lib/site-stats";
+import { FOUNDED_YEAR } from "@/data/company-stats";
 
 /**
  * Where each editable field's English text lives in the message catalogues,
@@ -23,6 +25,14 @@ const FIELD_KEYS: Record<string, string> = {
   missionBody: "about.pillars.mission.body",
   visionTitle: "about.pillars.vision.title",
   visionBody: "about.pillars.vision.body",
+  teamEyebrow: "team.eyebrow",
+  factsEyebrow: "stats.since",
+  factsTitle: "stats.title",
+  factsTitleHighlight: "stats.titleHighlight",
+  factsIntro: "facts.intro",
+  factsMore: "facts.more",
+  teamTitle: "team.title",
+  teamSubtitle: "team.subtitle",
   statExperienceLabel: "proof.stats.experience.label",
   statPersonnelLabel: "proof.stats.personnel.label",
   statSitesLabel: "proof.stats.sites.label",
@@ -85,11 +95,13 @@ export default async function ContentStation({
   // Nothing saved yet — prefill the English column from the shipped copy so
   // the first save is a review, not a blank form the operator has to
   // retype the whole site into.
+  // Fields added later (the Our Team heading) start from the shipped copy too,
+  // even once the row exists, so saving never fails on an empty new field.
   const initial: Record<string, string> = {};
-  if (!content) {
+  {
     const en = (await import("@/messages/en.json")).default;
     for (const [field, path] of Object.entries(FIELD_KEYS)) {
-      initial[`${field}En`] = readPath(en, path);
+      initial[`${field}En`] = readPath(en, path).replace("{year}", String(FOUNDED_YEAR));
     }
     for (const [field, path] of Object.entries(VALUE_KEYS)) {
       initial[field] = readPath(en, path);
@@ -107,7 +119,7 @@ export default async function ContentStation({
         </p>
       </header>
 
-      <SiteContentConsole content={content} initial={initial} />
+      <SiteContentConsole content={content} initial={initial} stats={statsOf(content)} />
     </>
   );
 }

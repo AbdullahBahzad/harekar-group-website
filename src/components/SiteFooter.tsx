@@ -2,7 +2,7 @@ import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { CAREERS_EMAIL, COMPANY_EMAIL } from "@/data/offices";
-import { pick, type getSiteContent } from "@/lib/site-content";
+import { pick, shown, type getSiteContent } from "@/lib/site-content";
 import type { Locale } from "@/i18n/routing";
 
 /** Every page that has its own route, in reading order. */
@@ -47,9 +47,11 @@ export default function SiteFooter({
             <Image src="/harekar-mark.png" alt="" width={488} height={207} className="h-10 w-auto" />
             <span className="font-display text-bone text-xl font-bold">{tBrand("name")}</span>
           </Link>
-          <p className="text-bone/75 mt-4 text-base leading-relaxed">
-            {pick(content, "footerTagline", locale, t("tagline"))}
-          </p>
+          {shown(content, "section:footer") && pick(content, "footerTagline", locale, t("tagline")) && (
+            <p className="text-bone/75 mt-4 text-base leading-relaxed">
+              {pick(content, "footerTagline", locale, t("tagline"))}
+            </p>
+          )}
 
           <ul className="text-bone/90 mt-6 space-y-2.5 text-base">
             {PHONES.map((phone) => (

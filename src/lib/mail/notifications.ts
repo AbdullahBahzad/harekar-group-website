@@ -1,4 +1,6 @@
-import { operationsInbox, sendMail } from "./index";
+import { sendMail } from "./index";
+import { notifyRecipients } from "./recipients";
+import { siteOrigin } from "@/lib/app-url";
 
 /**
  * Internal alerts telling the team something arrived.
@@ -23,7 +25,7 @@ export async function notifyContactSubmission(submission: {
   phone: string | null;
   message: string;
 }): Promise<void> {
-  const to = operationsInbox();
+  const to = await notifyRecipients("contact");
   if (!to) return;
 
   const who = submission.organization
@@ -46,6 +48,7 @@ export async function notifyContactSubmission(submission: {
       submission.message,
       "",
       "Reply to this email to answer the sender directly.",
+      `All messages: ${siteOrigin()}/en/admin/messages`,
     ].join("\n"),
   });
 }
@@ -58,7 +61,7 @@ export async function notifyJobApplication(application: {
   city: string;
   position: string;
 }): Promise<void> {
-  const to = operationsInbox();
+  const to = await notifyRecipients("careers");
   if (!to) return;
 
   await sendMail({
@@ -75,7 +78,8 @@ export async function notifyJobApplication(application: {
       // Deliberately not attached: CVs are unsolicited personal data, and the
       // console serves them behind an admin check that an email attachment
       // would route straight around. See `api/admin/cv/[id]`.
-      "The CV and cover letter are on the application in the console.",
+      "The CV and cover letter are on the application in the admin:",
+      `${siteOrigin()}/en/admin/applications`,
     ].join("\n"),
   });
 }

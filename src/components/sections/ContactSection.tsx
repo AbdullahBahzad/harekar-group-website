@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import ContactOffices from "@/components/ContactOffices";
 import Reveal from "@/components/Reveal";
 import RevealText from "@/components/RevealText";
-import { pick, type getSiteContent } from "@/lib/site-content";
+import { pick, shown, type getSiteContent } from "@/lib/site-content";
 import type { Locale } from "@/i18n/routing";
 import ContactForm from "@/app/[locale]/(site)/contact/ContactForm";
 
@@ -29,21 +29,29 @@ export default function ContactSection({
   return (
     <section id="contact" className="scroll-mt-24 bg-white px-4 py-20 sm:px-6 sm:py-28 lg:px-10">
       <div className="mx-auto max-w-6xl">
-        <div className="mx-auto max-w-3xl text-center">
-          <Reveal>
-            <p className="text-gold-deep text-base font-bold">{p("contactEyebrow", t("eyebrow"))}</p>
-          </Reveal>
-          <RevealText
-            as={Heading}
-            text={p("contactTitle", t("title"))}
-            className="font-display text-bone mt-3 text-3xl leading-tight font-bold tracking-tight text-balance sm:text-4xl"
-          />
-          <Reveal delay={0.1}>
-            <p className="text-bone/75 mt-4 text-lg leading-relaxed text-pretty">
-              {p("contactSubtitle", t("subtitle"))}
-            </p>
-          </Reveal>
-        </div>
+        {shown(content, "section:contact") && (
+          <div className="mx-auto max-w-3xl text-center">
+            {p("contactEyebrow", t("eyebrow")) && (
+              <Reveal>
+                <p className="text-gold-deep text-base font-bold">{p("contactEyebrow", t("eyebrow"))}</p>
+              </Reveal>
+            )}
+            {p("contactTitle", t("title")) && (
+              <RevealText
+                as={Heading}
+                text={p("contactTitle", t("title"))}
+                className="font-display text-bone mt-3 text-3xl leading-tight font-bold tracking-tight text-balance sm:text-4xl"
+              />
+            )}
+            {p("contactSubtitle", t("subtitle")) && (
+              <Reveal delay={0.1}>
+                <p className="text-bone/75 mt-4 text-lg leading-relaxed text-pretty">
+                  {p("contactSubtitle", t("subtitle"))}
+                </p>
+              </Reveal>
+            )}
+          </div>
+        )}
 
         <Reveal delay={0.15} className="mt-10">
           <ContactOffices>

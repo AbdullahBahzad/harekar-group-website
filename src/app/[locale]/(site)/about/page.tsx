@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import AboutSection from "@/components/sections/AboutSection";
+import TeamSection from "@/components/sections/TeamSection";
 import { getSiteContent } from "@/lib/site-content";
 
 export async function generateMetadata({
@@ -23,5 +24,5 @@ export default async function AboutPage({
 
   const content = await getSiteContent();
 
-  return <AboutSection as="h1" content={content} />;
+  return <AboutSection as="h1" content={content} team={<TeamSection embedded />} />;
 }

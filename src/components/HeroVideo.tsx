@@ -128,27 +128,33 @@ export default function HeroVideo({
        */}
       <div className="mx-auto w-full max-w-360 px-4 pt-36 pb-14 sm:px-6 sm:pt-52 sm:pb-16 lg:ps-6 lg:pe-10">
         <div className="max-w-2xl 2xl:-translate-x-10 rtl:2xl:translate-x-10">
-          <motion.p
-            className="text-gold-deep flex items-center gap-3 text-sm font-bold tracking-wide sm:text-base"
-            {...rise(0.1)}
-          >
-            <span aria-hidden className="bg-gold h-0.5 w-8 rounded-full" />
-            {overrides.eyebrow}
-          </motion.p>
+          {overrides.eyebrow && (
+            <motion.p
+              className="text-gold-deep flex items-center gap-3 text-sm font-bold tracking-wide sm:text-base"
+              {...rise(0.1)}
+            >
+              <span aria-hidden className="bg-gold h-0.5 w-8 rounded-full" />
+              {overrides.eyebrow}
+            </motion.p>
+          )}
 
-          <RevealText
-            as="h1"
-            text={overrides.title}
-            delay={0.15}
-            className="font-display text-bone mt-5 text-4xl leading-[1.1] font-extrabold tracking-tight text-balance sm:text-5xl lg:text-6xl"
-          />
+          {overrides.title && (
+            <RevealText
+              as="h1"
+              text={overrides.title}
+              delay={0.15}
+              className="font-display text-bone mt-5 text-4xl leading-[1.1] font-extrabold tracking-tight text-balance sm:text-5xl lg:text-6xl"
+            />
+          )}
 
-          <motion.p
-            className="text-bone/85 mt-6 max-w-xl text-lg leading-relaxed text-pretty"
-            {...rise(0.3)}
-          >
-            {overrides.subtitle}
-          </motion.p>
+          {overrides.subtitle && (
+            <motion.p
+              className="text-bone/85 mt-6 max-w-xl text-lg leading-relaxed text-pretty"
+              {...rise(0.3)}
+            >
+              {overrides.subtitle}
+            </motion.p>
+          )}
 
           <motion.div
             className="mt-9 flex flex-col items-stretch gap-4 sm:flex-row sm:items-center sm:gap-6"

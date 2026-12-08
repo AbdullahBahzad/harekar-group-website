@@ -1,5 +1,7 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { requireAdmin } from "@/lib/admin";
+import NotifyEmailsBox from "@/components/admin/NotifyEmailsBox";
+import { defaultRecipients, savedRecipients } from "@/lib/mail/recipients";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/admin-format";
 import Panel from "@/components/admin/Panel";
@@ -57,6 +59,8 @@ export default async function ApplicationsStation({
           {t("intro", { count: applications.length })}
         </p>
       </header>
+
+      <NotifyEmailsBox kind="careers" emails={await savedRecipients("careers")} fallback={defaultRecipients()} />
 
       {applications.length === 0 ? (
         <Panel label={t("title")}>

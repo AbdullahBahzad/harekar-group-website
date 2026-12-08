@@ -101,6 +101,7 @@ const buildConfig = (isDev: boolean): NextConfig => ({
       { pathname: "/api/clients/**" },
       { pathname: "/api/services/**" },
       { pathname: "/api/media/**" },
+      { pathname: "/api/team/**" },
     ],
   },
 

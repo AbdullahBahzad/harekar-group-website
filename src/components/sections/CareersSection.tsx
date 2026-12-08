@@ -2,7 +2,7 @@ import { useTranslations } from "next-intl";
 import Reveal from "@/components/Reveal";
 import SectionIntro from "@/components/SectionIntro";
 import InfoCard from "@/components/InfoCard";
-import { pick, type getSiteContent } from "@/lib/site-content";
+import { pick, shown, type getSiteContent } from "@/lib/site-content";
 import type { getPublishedCareerBenefits } from "@/lib/career-benefits";
 import type { Locale } from "@/i18n/routing";
 import ApplyForm from "@/app/[locale]/(site)/careers/ApplyForm";
@@ -37,8 +37,8 @@ export default function CareersSection({
         <div className="mx-auto max-w-6xl">
           <SectionIntro
             as={Heading}
-            eyebrow={p("careersEyebrow", t("eyebrow"))}
-            title={p("careersTitle", t("title"))}
+            eyebrow={shown(content, "section:careers") ? p("careersEyebrow", t("eyebrow")) : ""}
+            title={shown(content, "section:careers") ? p("careersTitle", t("title")) : ""}
           >
             <a
               href="#apply"

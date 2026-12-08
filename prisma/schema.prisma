@@ -616,6 +616,49 @@ model SiteContent {
   visionBodyEn  String
   visionBodyAr  String?
   visionBodyKu  String?
+  /// Mission and vision cards on the About page.
+  showMissionVision Boolean @default(true)
+  /// What is switched off in Site content: a field's name ("heroSubtitle") hides
+  /// that text, "section:<name>" ("section:faq") the whole section.
+  hidden            String[] @default([])
+
+  // ---- home: "Since 2008" and the numbers ----
+  factsEyebrowEn        String?
+  factsEyebrowAr        String?
+  factsEyebrowKu        String?
+  factsTitleEn          String?
+  factsTitleAr          String?
+  factsTitleKu          String?
+  factsTitleHighlightEn String?
+  factsTitleHighlightAr String?
+  factsTitleHighlightKu String?
+  factsIntroEn          String?
+  factsIntroAr          String?
+  factsIntroKu          String?
+  factsMoreEn           String?
+  factsMoreAr           String?
+  factsMoreKu           String?
+  /// The numbers under it: [{ value, labelEn, labelAr, labelKu, show }], in order.
+  /// Null until first saved — the published figures are shown until then.
+  stats                 Json?
+  texts                 Json?
+  /// Who gets an email for each new contact message / job application (admin › Messages, Applications). Empty: MAIL_TO.
+  notifyContact         String[] @default([])
+  notifyCareers         String[] @default([])
+
+  // ---- our team (About page) ----
+  /// The whole Our Team part of the About page, and its heading above the people.
+  showTeam        Boolean @default(true)
+  showTeamHeading Boolean @default(true)
+  teamEyebrowEn   String?
+  teamEyebrowAr   String?
+  teamEyebrowKu   String?
+  teamTitleEn     String?
+  teamTitleAr     String?
+  teamTitleKu     String?
+  teamSubtitleEn  String?
+  teamSubtitleAr  String?
+  teamSubtitleKu  String?
 
   // ---- stats strip ----
   // Values (`15+`, `24/7`, …) are figures, not prose, so they carry one
@@ -973,4 +1016,34 @@ model ShortSummary {
 
   @@index([date])
   @@index([createdAt])
+}
+
+/// "Our Team" (from harekargroup.com/our_team, Dec 2026): each person's name,
+/// job title and text in English, Arabic and Kurdish, and their photo — all
+/// edited in the admin's Team station. The lead member (the chairman) is shown
+/// first with his message beside his photo.
+model TeamMember {
+  id String @id @default(cuid())
+
+  nameEn  String
+  nameAr  String?
+  nameKu  String?
+  titleEn String
+  titleAr String?
+  titleKu String?
+  /// Paragraphs separated by a blank line; a paragraph whose first line ends
+  /// with "?" shows that line as a heading (the site's question-and-answer style).
+  bioEn String?
+  bioAr String?
+  bioKu String?
+
+  photoData Bytes?
+  photoType String?
+
+  lead      Boolean @default(false)
+  published Boolean @default(true)
+  sortOrder Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { logReadFallback, prisma } from "@/lib/prisma";
 import type { Locale } from "@/i18n/routing";
 
@@ -43,6 +44,30 @@ export function pick(
   fallback: string,
 ): string {
   if (!row) return fallback;
+  // Switched off in Site content: nothing is shown for it.
+  if (row.hidden?.includes(field)) return "";
   const values = row as unknown as Record<string, string | null>;
   return values[`${field}${suffix[locale]}`] || values[`${field}En`] || fallback;
+}
+
+/**
+ * Whether a Site content switch is on: a field name, or "section:<name>" for
+ * a whole section ("section:faq"). Everything is on until switched off.
+ */
+export function shown(row: SiteContentRow | null, key: string): boolean {
+  return !row?.hidden?.includes(key);
+}
+
+/**
+ * Blanks for every required text column, for the first save that creates the
+ * row from a page that does not post them all (an empty column shows the
+ * built-in text, see `pick`).
+ */
+export function blankSiteContent(): Record<string, string> {
+  const model = Prisma.dmmf.datamodel.models.find((m) => m.name === "SiteContent");
+  return Object.fromEntries(
+    (model?.fields ?? [])
+      .filter((f) => f.kind === "scalar" && f.type === "String" && f.isRequired && !f.hasDefaultValue && !f.isId)
+      .map((f) => [f.name, ""]),
+  );
 }

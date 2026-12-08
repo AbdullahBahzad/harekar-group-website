@@ -7,7 +7,7 @@ import ClientsSection from "@/components/sections/ClientsSection";
 import IntelligenceFeature from "@/components/sections/IntelligenceFeature";
 import PlatformShowcase from "@/components/sections/PlatformShowcase";
 import ContactSection from "@/components/sections/ContactSection";
-import { getSiteContent, pick } from "@/lib/site-content";
+import { getSiteContent, pick, shown } from "@/lib/site-content";
 import { getPublishedClients } from "@/lib/clients";
 import { getMediaUrls } from "@/lib/media";
 import { auth } from "@/auth";
@@ -66,6 +66,7 @@ export default async function HomePage({
    */
   return (
     <>
+      {shown(content, "section:hero") && (
       <HeroVideo
         overrides={hero}
         media={{
@@ -74,16 +75,23 @@ export default async function HomePage({
           poster: media.heroPoster,
         }}
       />
-      <FactsSection />
-      <CapabilitiesSection />
-      <WhySection photo={media.whyPhoto} />
-      <ClientsSection logos={logos} showAllLink />
-      <IntelligenceFeature photo={media.intelligencePhoto} showcase={<PlatformShowcase />}>
-        <MapStage>
-          <IraqMap markers={markers} />
-        </MapStage>
-      </IntelligenceFeature>
-      <ContactSection content={content} locale={l} />
+      )}
+      {shown(content, "section:stats") && <FactsSection content={content} />}
+      {/* Each can be switched off in admin › All texts. */}
+      {shown(content, "section:capabilities") && <CapabilitiesSection />}
+      {shown(content, "section:why") && <WhySection photo={media.whyPhoto} />}
+      {shown(content, "section:clientsHome") && <ClientsSection logos={logos} showAllLink />}
+      {shown(content, "section:intelligenceHome") && (
+        <IntelligenceFeature
+          photo={media.intelligencePhoto}
+          showcase={shown(content, "section:showcase") ? <PlatformShowcase /> : null}
+        >
+          <MapStage>
+            <IraqMap markers={markers} />
+          </MapStage>
+        </IntelligenceFeature>
+      )}
+      {shown(content, "section:contactHome") && <ContactSection content={content} locale={l} />}
     </>
   );
 }

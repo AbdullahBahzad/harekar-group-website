@@ -25,6 +25,11 @@ const icon = {
       <rect x="2.75" y="11.25" width="6.5" height="6" rx="1.25" stroke="currentColor" />
     </svg>
   ),
+  texts: (
+    <svg viewBox="0 0 20 20" fill="none" strokeWidth="1.5" aria-hidden>
+      <path d="M3.75 5.25V3.75h8.5v1.5M8 3.75v12.5M6.25 16.25h3.5M12.5 10.25v-1.5h4v1.5M14.5 8.75v7.5M13.5 16.25h2" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  ),
   content: (
     <svg viewBox="0 0 20 20" fill="none" strokeWidth="1.5" aria-hidden>
       <path d="M5 2.75h7.17a1 1 0 0 1 .7.29l2.09 2.09a1 1 0 0 1 .29.7V16a1.25 1.25 0 0 1-1.25 1.25H5A1.25 1.25 0 0 1 3.75 16V4A1.25 1.25 0 0 1 5 2.75Z" stroke="currentColor" />
@@ -60,6 +65,14 @@ const icon = {
       <path d="M3.5 17.25V4.75A1 1 0 0 1 4.5 3.75h6a1 1 0 0 1 1 1v12.5" stroke="currentColor" strokeLinejoin="round" />
       <path d="M11.5 8.25h4a1 1 0 0 1 1 1v8h-5" stroke="currentColor" strokeLinejoin="round" />
       <path d="M6 6.75h2.5M6 9.75h2.5M6 12.75h2.5" stroke="currentColor" strokeLinecap="round" />
+    </svg>
+  ),
+  team: (
+    <svg viewBox="0 0 20 20" fill="none" strokeWidth="1.5" aria-hidden>
+      <circle cx="7.5" cy="7" r="2.75" stroke="currentColor" />
+      <path d="M2.75 16.25c.5-2.6 2.4-4.25 4.75-4.25s4.25 1.65 4.75 4.25" stroke="currentColor" strokeLinecap="round" />
+      <circle cx="13.75" cy="6.25" r="2.25" stroke="currentColor" />
+      <path d="M13.25 10.75c2.05-.15 3.6 1.25 4 3.5" stroke="currentColor" strokeLinecap="round" />
     </svg>
   ),
   faq: (
@@ -124,10 +137,12 @@ const groups: Group[] = [
     labelKey: "content",
     stations: [
       { href: "/admin/content", labelKey: "siteContent", icon: icon.content },
+      { href: "/admin/texts", labelKey: "texts", icon: icon.texts },
       { href: "/admin/media", labelKey: "media", icon: icon.media },
       { href: "/admin/intelligence", labelKey: "intelligence", icon: icon.map },
       { href: "/admin/services", labelKey: "services", icon: icon.services },
       { href: "/admin/clients", labelKey: "clients", icon: icon.clients },
+      { href: "/admin/team", labelKey: "team", icon: icon.team },
       { href: "/admin/faq", labelKey: "faq", icon: icon.faq },
       { href: "/admin/benefits", labelKey: "benefits", icon: icon.benefits },
     ],

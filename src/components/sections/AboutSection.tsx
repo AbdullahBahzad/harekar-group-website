@@ -4,7 +4,7 @@ import Reveal from "@/components/Reveal";
 import SectionIntro from "@/components/SectionIntro";
 import InfoCard from "@/components/InfoCard";
 import { StatsGrid } from "@/components/sections/FactsSection";
-import { getSiteContent, pick } from "@/lib/site-content";
+import { getSiteContent, pick, shown } from "@/lib/site-content";
 import type { Locale } from "@/i18n/routing";
 
 /**
@@ -113,9 +113,16 @@ const supporting = [
 export default function AboutSection({
   as: Heading = "h2",
   content,
+  team,
 }: {
   as?: "h1" | "h2";
   content: Awaited<ReturnType<typeof getSiteContent>>;
+  /**
+   * Shown where the figures were (Harekar, Dec 2026: "Our Team" on the About
+   * page instead of the numbers, which stay on the home page). Passed in by
+   * the page because it is an async server component.
+   */
+  team?: ReactNode;
 }) {
   const t = useTranslations("about");
   const locale = useLocale() as Locale;
@@ -126,6 +133,8 @@ export default function AboutSection({
   return (
     <section id="about" className="scroll-mt-24 bg-white px-4 py-20 sm:px-6 sm:py-24">
       <div className="mx-auto max-w-6xl">
+        {shown(content, "section:about") && (
+        <>
         <SectionIntro
           as={Heading}
           eyebrow={p("aboutEyebrow", t("eyebrow"))}
@@ -139,19 +148,21 @@ export default function AboutSection({
          */}
         <div className="mt-12 grid items-start gap-10 lg:grid-cols-12 lg:gap-14">
           <Reveal className="lg:col-span-7">
-            <p className="text-bone/85 border-gold border-s-4 ps-6 text-lg leading-relaxed text-pretty sm:text-xl sm:leading-relaxed">
-              {p("aboutBody1", t("body.p1"))}
-            </p>
+            {p("aboutBody1", t("body.p1")) && (
+              <p className="text-bone/85 border-gold border-s-4 ps-6 text-xl leading-relaxed text-pretty sm:text-2xl sm:leading-relaxed">
+                {p("aboutBody1", t("body.p1"))}
+              </p>
+            )}
           </Reveal>
 
           <div className="space-y-5 lg:col-span-5">
-            {supporting.map(({ paragraph, icon }, i) => (
+            {supporting.filter(({ paragraph }) => p(`aboutBody${paragraph.slice(1)}`, t(`body.${paragraph}`))).map(({ paragraph, icon }, i) => (
               <Reveal key={paragraph} delay={0.08 * (i + 1)}>
                 <article className="border-bone/10 bg-surface flex gap-4 rounded-2xl border p-5">
                   <span className="border-gold/30 bg-gold/12 text-gold-deep flex size-11 shrink-0 items-center justify-center rounded-full border">
                     {icon}
                   </span>
-                  <p className="text-bone/80 text-base leading-relaxed text-pretty">
+                  <p className="text-bone/80 text-lg leading-relaxed text-pretty">
                     {p(
                       `aboutBody${paragraph.slice(1)}`,
                       t(`body.${paragraph}`),
@@ -163,25 +174,33 @@ export default function AboutSection({
           </div>
         </div>
 
-        {/* Mission and vision, given equal weight. */}
+        </>
+        )}
+
+        {/* Mission and vision, given equal weight (can be hidden in Site content). */}
+        {content?.showMissionVision !== false && (
         <div className="mt-16 grid gap-6 sm:grid-cols-2">
-          {pillars.map((pillar, i) => (
+          {pillars.filter((pillar) => p(`${pillar}Title`, "x") || p(`${pillar}Body`, "x")).map((pillar, i) => (
             <Reveal key={pillar} delay={0.08 * i} className="h-full">
               <InfoCard
                 icon={pillarIcons[pillar]}
                 title={p(`${pillar}Title`, t(`pillars.${pillar}.title`))}
                 body={p(`${pillar}Body`, t(`pillars.${pillar}.body`))}
+                large
               />
             </Reveal>
           ))}
         </div>
+        )}
 
-        {/* The figures behind the statement. */}
-        <Reveal delay={0.1} className="mt-16">
-          <div className="border-bone/10 rounded-3xl border p-6 sm:p-10">
-            <StatsGrid />
-          </div>
-        </Reveal>
+        {team ?? (
+          /* The figures behind the statement, where no team is given. */
+          <Reveal delay={0.1} className="mt-16">
+            <div className="border-bone/10 rounded-3xl border p-6 sm:p-10">
+              <StatsGrid content={content} />
+            </div>
+          </Reveal>
+        )}
       </div>
     </section>
   );

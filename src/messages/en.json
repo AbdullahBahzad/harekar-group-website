@@ -3,6 +3,7 @@
     "name": "Harekar Group"
   },
   "nav": {
+    "team": "Our Team",
     "home": "Home",
     "intelligence": "Intelligence",
     "services": "Services",
@@ -858,7 +859,9 @@
       "backToSite": "Back to site",
       "signOut": "Sign out",
       "media": "Media",
-      "console": "Console"
+      "console": "Console",
+      "team": "Team",
+      "texts": "All texts"
     },
     "common": {
       "save": "Save",
@@ -1047,19 +1050,20 @@
     },
     "content": {
       "title": "Site content",
-      "intro": "The hero, About/Mission/Vision, stats, footer, and the intro copy for FAQ, Careers, Contact and Pro. Every page still renders the shipped copy until this is saved once.",
+      "intro": "The hero, About, Mission & Vision, Our Team, stats, footer, and the intro text of FAQ, Careers, Contact and Pro. Every field is optional: leave it empty and the website shows its built-in text. Untick “Show” beside a field to hide that line, or untick a section's switch to hide the whole section.",
       "saveAll": "Save all content",
       "sections": {
         "hero": "Hero",
         "about": "About",
         "missionVision": "Mission & Vision",
-        "stats": "Stats strip",
+        "stats": "Home page: “Since 2008” and the numbers",
         "footer": "Footer",
         "faq": "FAQ page intro",
         "careers": "Careers page intro",
         "contact": "Contact page intro",
         "pro": "Pro page",
-        "plans": "Pro plans"
+        "plans": "Pro plans",
+        "team": "Our Team (About page)"
       },
       "fields": {
         "eyebrow": "Eyebrow",
@@ -1088,7 +1092,27 @@
         "monthlyBlurb": "Monthly — blurb",
         "yearlyName": "Yearly — name",
         "yearlyPeriod": "Yearly — period label",
-        "yearlyBlurb": "Yearly — blurb"
+        "yearlyBlurb": "Yearly — blurb",
+        "titleHighlight": "Title, highlighted end",
+        "intro": "Intro text",
+        "linkText": "Link text (“More about us”)"
+      },
+      "switches": {
+        "showMissionVision": "Show Mission & Vision",
+        "showTeam": "Show Our Team on the About page",
+        "showTeamHeading": "Show the heading above the team"
+      },
+      "showSection": "Show this section on the website",
+      "showField": "Show",
+      "statsList": {
+        "title": "The numbers",
+        "hint": "Each number with its label in three languages. A plain number counts up on the page; text like “24/7” is shown as typed. Untick Show to hide one; use the arrows to reorder.",
+        "number": "Number",
+        "show": "Show",
+        "up": "Move up",
+        "down": "Move down",
+        "remove": "Remove",
+        "add": "Add a number"
       }
     },
     "intelligence": {
@@ -1259,39 +1283,39 @@
       "sourceUnavailable": "— unavailable right now",
       "useSelected": "{count, plural, =0 {Use selected} one {Use # selected} other {Use # selected}}",
       "useOne": "Use",
-    "alsoReportedBy": "Same story also reported by:",
-    "ownModel": {
-      "title": "Harekar's own model",
-      "intro": "A small model trained on every story your analysts have checked and saved, so it learns your way of tagging event types and categories, in English, Arabic and Kurdish. It is tested on the newest stories it has not seen, against the built-in rules, and is used only once it has {needed} stories and does better — and then only when it is sure. It retrains itself once a day.",
-      "progress": "{stories} of {needed} stories",
-      "trainedAt": "Last trained {date} (UTC)",
-      "neverTrained": "Not trained yet",
-      "trainNow": "Train now",
-      "training": "Training…",
-      "field": "Tag",
-      "model": "Model alone",
-      "rules": "Rules alone",
-      "together": "Together",
-      "status": "In use",
-      "on": "On",
-      "learning": "Still learning",
-      "notBetter": "Off — not better yet",
-      "fields": {
-        "classification": "Event type",
-        "category": "Category"
+      "alsoReportedBy": "Same story also reported by:",
+      "ownModel": {
+        "title": "Harekar's own model",
+        "intro": "A small model trained on every story your analysts have checked and saved, so it learns your way of tagging event types and categories, in English, Arabic and Kurdish. It is tested on the newest stories it has not seen, against the built-in rules, and is used only once it has {needed} stories and does better — and then only when it is sure. It retrains itself once a day.",
+        "progress": "{stories} of {needed} stories",
+        "trainedAt": "Last trained {date} (UTC)",
+        "neverTrained": "Not trained yet",
+        "trainNow": "Train now",
+        "training": "Training…",
+        "field": "Tag",
+        "model": "Model alone",
+        "rules": "Rules alone",
+        "together": "Together",
+        "status": "In use",
+        "on": "On",
+        "learning": "Still learning",
+        "notBetter": "Off — not better yet",
+        "fields": {
+          "classification": "Event type",
+          "category": "Category"
+        },
+        "failed": "Training failed. Please try again."
       },
-      "failed": "Training failed. Please try again."
-    },
-    "learned": {
-      "title": "What the system has learned",
-      "intro": "Every time an analyst corrects an event type or pins a place by hand and saves the report, the system remembers it. A word starts counting after the same correction twice (shown dark; grey ones are still waiting). Places count at once. Remove anything that was learned by mistake.",
-      "empty": "Nothing learned yet. Corrections made in reports appear here.",
-      "types": "Words → event type",
-      "places": "Places pinned by hand",
-      "forget": "Forget",
-      "clear": "Forget everything",
-      "clearConfirm": "Forget everything the system has learned? The built-in rules stay."
-    },
+      "learned": {
+        "title": "What the system has learned",
+        "intro": "Every time an analyst corrects an event type or pins a place by hand and saves the report, the system remembers it. A word starts counting after the same correction twice (shown dark; grey ones are still waiting). Places count at once. Remove anything that was learned by mistake.",
+        "empty": "Nothing learned yet. Corrections made in reports appear here.",
+        "types": "Words → event type",
+        "places": "Places pinned by hand",
+        "forget": "Forget",
+        "clear": "Forget everything",
+        "clearConfirm": "Forget everything the system has learned? The built-in rules stay."
+      },
       "pulling": "Pulling…",
       "pullFailed": "Could not pull the selected stories",
       "fetchOnlyThis": "Fetch only this source",
@@ -1553,7 +1577,14 @@
           "remove": "Remove",
           "add": "Add an office"
         },
-        "links": {"title": "Source links", "hint": "Tick the reports that may print the link under each story. Unticked: no links, and web addresses inside story text are removed too — whatever is chosen when downloading.", "WEEKLY": "Weekly", "MONTHLY": "Monthly", "CUSTOM": "Six-week (custom dates)", "YEARLY": "Yearly"},
+        "links": {
+          "title": "Source links",
+          "hint": "Tick the reports that may print the link under each story. Unticked: no links, and web addresses inside story text are removed too — whatever is chosen when downloading.",
+          "WEEKLY": "Weekly",
+          "MONTHLY": "Monthly",
+          "CUSTOM": "Six-week (custom dates)",
+          "YEARLY": "Yearly"
+        },
         "footer": "Footer on every page",
         "save": "Save as default",
         "saving": "Saving…",
@@ -1698,6 +1729,106 @@
     "console": {
       "title": "Console",
       "intro": "The live operational picture, exactly as clients see it in their portal — filter by date and tactical area, then switch between the map and the feed. Incidents are added and edited in Intelligence."
+    },
+    "team": {
+      "title": "Team",
+      "intro": "Everyone in the Our Team part of the About page: their photo, name, job title and their own words, in English, Arabic and Kurdish. Change any of it here; the page updates at once.",
+      "panel": "Team members",
+      "add": "Add member",
+      "empty": "No team members here yet. Until you add some, the website shows the team from harekargroup.com.",
+      "import": "Add the team from harekargroup.com",
+      "importing": "Adding…",
+      "leadBadge": "Chairman's message",
+      "hidden": "Hidden",
+      "up": "Move up",
+      "down": "Move down",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleteConfirm": "Remove {name} from the team?",
+      "noPhoto": "No photo",
+      "photo": "Photo",
+      "removePhoto": "Remove photo",
+      "photoHint": "PNG, JPEG or WebP, up to 5MB. A portrait with a plain or transparent background looks best.",
+      "published": "Show on the website",
+      "lead": "Lead member: shown first, with this text as the chairman's message",
+      "lang": {
+        "En": "English",
+        "Ar": "Arabic",
+        "Ku": "Kurdish"
+      },
+      "name": "Name",
+      "jobTitle": "Job title",
+      "text": "Text",
+      "textHint": "Leave a blank line between paragraphs. A paragraph whose first line ends with “?” shows that line as a question heading. Arabic and Kurdish fall back to English when left empty.",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "errors": {
+        "name": "Enter the name in English.",
+        "title": "Enter the job title in English.",
+        "photoType": "The photo must be PNG, JPEG or WebP.",
+        "photoSize": "The photo is larger than 5MB.",
+        "failed": "Could not save. Please try again."
+      }
+    },
+    "texts": {
+      "title": "All texts",
+      "intro": "Every text on the public website, in English, Arabic and Kurdish, grouped by where it appears. Change any box, or tick Hide to remove that text from the site. Empty a box to go back to the original wording. Texts already in Site content, and the services, FAQ questions, career benefits and team, are edited on their own pages. Words in '{'curly brackets'}' are filled in by the site — keep them as they are.",
+      "sectionsTitle": "Sections on the home page",
+      "sectionsHint": "Untick a section to hide it from the home page completely.",
+      "sections": {
+        "capabilities": "Services (Capabilities)",
+        "why": "Why choose Harekar",
+        "clientsHome": "Clients",
+        "intelligenceHome": "Intelligence and map",
+        "showcase": "Platform showcase",
+        "contactHome": "Contact"
+      },
+      "search": "Search texts in any language…",
+      "count": "{count} texts",
+      "changed": "{count} changed",
+      "edited": "Changed",
+      "hide": "Hide",
+      "save": "Save all texts",
+      "rejected": "These texts were not saved because a '{' or '}' is not closed:",
+      "groups": {
+        "nav": "Menu and links",
+        "cta": "Buttons",
+        "hero": "Home: video banner",
+        "capabilities": "Home: services",
+        "services": "Services page",
+        "why": "Home: why choose Harekar",
+        "clients": "Clients",
+        "feature": "Home: intelligence",
+        "showcase": "Home: platform showcase",
+        "intelligence": "Intelligence map",
+        "reports": "Daily reports",
+        "about": "About page",
+        "careers": "Careers and job form",
+        "faq": "FAQ page",
+        "contact": "Contact page and form",
+        "pro": "Pro plans and payment",
+        "footer": "Footer",
+        "brand": "Company name",
+        "error": "Error pages"
+      }
+    },
+    "notify": {
+      "titleContact": "Email alerts for new messages",
+      "titleCareers": "Email alerts for new applications",
+      "hintContact": "When someone sends the contact form (a quote or service request), it is saved here and also emailed to these addresses. One address per line. The email has the message, and pressing Reply answers the sender.",
+      "hintCareers": "When someone applies on the Careers page, the application is saved here and also emailed to these addresses. One address per line. The CV stays safely in the admin; the email links to it.",
+      "usingDefault": "Empty: emails go to the server's default address:",
+      "nobody": "Empty: no email is sent. Add at least one address.",
+      "save": "Save addresses",
+      "test": "Send a test email",
+      "sending": "Sending…",
+      "saved": "Addresses saved.",
+      "invalid": "These are not valid email addresses:",
+      "noRecipients": "Add an address and save it first.",
+      "notConfigured": "Email sending is not set up on the server yet. Missing:",
+      "testSent": "Test email sent to:",
+      "testFailed": "The test email could not be sent. The server log has the reason (check the email account settings)."
     }
   },
   "reports": {
@@ -2166,5 +2297,10 @@
       "IRAQ_NORTH": "Iraq North",
       "IRAQ_WIDE": "Iraq Wide"
     }
+  },
+  "team": {
+    "eyebrow": "Our Team",
+    "title": "The people behind Harekar Group",
+    "subtitle": "Meet the leadership team that keeps Harekar's people, clients and operations safe across the Kurdistan Region and Iraq."
   }
 }

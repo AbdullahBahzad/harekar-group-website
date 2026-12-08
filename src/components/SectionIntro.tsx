@@ -37,18 +37,22 @@ export default function SectionIntro({
         className,
       )}
     >
-      <p className="text-gold-deep flex items-center gap-3 text-sm font-bold tracking-wide sm:text-base">
-        <span
-          aria-hidden
-          className={cn("bg-gold h-0.5 w-8 rounded-full", align === "center" && "hidden")}
+      {eyebrow && (
+        <p className="text-gold-deep flex items-center gap-3 text-sm font-bold tracking-wide sm:text-base">
+          <span
+            aria-hidden
+            className={cn("bg-gold h-0.5 w-8 rounded-full", align === "center" && "hidden")}
+          />
+          {eyebrow}
+        </p>
+      )}
+      {title && (
+        <RevealText
+          as={Heading}
+          text={title}
+          className="font-display text-bone mt-4 text-3xl leading-tight font-bold tracking-tight text-balance sm:text-4xl"
         />
-        {eyebrow}
-      </p>
-      <RevealText
-        as={Heading}
-        text={title}
-        className="font-display text-bone mt-4 text-3xl leading-tight font-bold tracking-tight text-balance sm:text-4xl"
-      />
+      )}
       {subtitle && (
         <p className="text-bone/75 mt-5 text-lg leading-relaxed text-pretty">
           {subtitle}
