@@ -48,7 +48,7 @@ async function buildContext(): Promise<string> {
       },
     }),
     prisma.dailyReport.findMany({
-      orderBy: { date: "desc" },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       take: CONTEXT_BRIEFS,
       select: {
         date: true,

@@ -198,7 +198,7 @@ export async function answerLocally(question: string, locale: string): Promise<L
   /* Threat questions: the latest report's ratings, and the matrix rows for
      any governorate asked about. */
   if (p.intent === "threat") {
-    const latest = await prisma.dailyReport.findFirst({ orderBy: { date: "desc" } });
+    const latest = await prisma.dailyReport.findFirst({ orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
     if (latest) {
       lines.push(
         t("threatLatest", {
@@ -228,7 +228,7 @@ export async function answerLocally(question: string, locale: string): Promise<L
   /* Summary questions: the last few briefs, newest first. */
   if (p.intent === "summary") {
     const briefs = await prisma.dailyReport.findMany({
-      orderBy: { date: "desc" },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       take: p.briefCount,
       include: { events: { orderBy: { position: "asc" }, take: 3, select: { title: true } } },
     });

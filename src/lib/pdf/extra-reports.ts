@@ -1,4 +1,6 @@
-import { renderToBuffer } from "@react-pdf/renderer";
+import { clientLogoOverride, type LogoChoice } from "@/lib/report-logos";
+import { renderReportWithLook } from "./report-look";
+import type { ReportStyle } from "@/lib/report-style";
 import { prisma } from "@/lib/prisma";
 import { parseAorArea } from "@/lib/aor-area";
 import { loadReportSettings } from "@/lib/report-settings-store";
@@ -38,12 +40,19 @@ const slug = (value: string) => value.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_
 export async function renderShortSummariesPdf(
   reportId: string,
   clientId: string | null,
+  look?: ReportStyle | null,
+  logos: LogoChoice = {},
 ): Promise<{ filename: string; pdf: Buffer } | null> {
   const report = await prisma.dailyReport.findUnique({ where: { id: reportId }, include: REPORT_WITH_EVENTS });
   if (!report) return null;
-  const [client, { logo }, settings] = await Promise.all([loadReportClient(clientId), readReportAssets(), loadReportSettings()]);
+  const [client, { logo }, settings, clientLogo] = await Promise.all([
+    loadReportClient(clientId),
+    readReportAssets(logos.harekar),
+    loadReportSettings(),
+    clientLogoOverride(logos.client),
+  ]);
   const day = report.date.toISOString().slice(0, 10);
-  const pdf = await renderToBuffer(
+  const pdf = await renderReportWithLook(
     ShortSummariesDocument({
       date: report.date,
       dateLabel: formatCoverDate(report.date),
@@ -52,8 +61,11 @@ export async function renderShortSummariesPdf(
       items: reportContentOf(report).items,
       client,
       logo,
+      clientLogo,
       harekarEmergency: settings.contacts.emergency,
     }),
+    "short",
+    look ?? settings.style,
   );
   return { filename: `Short_Summaries_of_Major_Events_in_Kurdistan.${day}.pdf`, pdf: Buffer.from(pdf) };
 }
@@ -91,20 +103,26 @@ function previousPeriod(period: Period): { from: string; to: string } {
 
 export async function renderPeriodReportPdf(
   period: Period,
-  { clientId, withSources }: { clientId: string | null; withSources: boolean },
+  {
+    clientId,
+    withSources,
+    look,
+    logos = {},
+  }: { clientId: string | null; withSources: boolean; look?: ReportStyle | null; logos?: LogoChoice },
 ): Promise<{ filename: string; pdf: Buffer }> {
   const range = { gte: new Date(`${period.from}T00:00:00Z`), lte: new Date(`${period.to}T00:00:00Z`) };
   const before = previousPeriod(period);
-  const [rows, previousRows, latest, client, assets, settings] = await Promise.all([
+  const [rows, previousRows, latest, client, assets, settings, clientLogo] = await Promise.all([
     prisma.reportEvent.findMany({ where: { occurredOn: range }, orderBy: [{ occurredOn: "asc" }, { position: "asc" }] }),
     prisma.reportEvent.findMany({
       where: { occurredOn: { gte: new Date(`${before.from}T00:00:00Z`), lte: new Date(`${before.to}T00:00:00Z`) } },
       orderBy: [{ occurredOn: "asc" }, { position: "asc" }],
     }),
-    prisma.dailyReport.findFirst({ where: { date: range }, orderBy: { date: "desc" }, include: REPORT_WITH_EVENTS }),
+    prisma.dailyReport.findFirst({ where: { date: range }, orderBy: [{ date: "desc" }, { createdAt: "desc" }], include: REPORT_WITH_EVENTS }),
     loadReportClient(clientId),
-    readReportAssets(),
+    readReportAssets(logos.harekar),
     loadReportSettings(),
+    clientLogoOverride(logos.client),
   ]);
 
   const governorates: GovernorateRiskEntry[] = latest ? (reportContentOf(latest).governorates ?? []) : [];
@@ -127,7 +145,7 @@ export async function renderPeriodReportPdf(
     aor: client ? { name: client.aorName || client.name, governorates: client.aorGovernorates } : null,
   });
 
-  const pdf = await renderToBuffer(
+  const pdf = await renderReportWithLook(
     PeriodReportDocument({
       kind: period.kind,
       from: period.from,
@@ -145,7 +163,10 @@ export async function renderPeriodReportPdf(
       withSources: links,
       settings,
       ...assets,
+      clientLogo,
     }),
+    "period",
+    look ?? settings.style,
   );
 
   const who = client ? `_${slug(client.name)}` : "";
@@ -156,20 +177,26 @@ export async function renderPeriodReportPdf(
 /** A saved Short Summaries report (`ShortSummary`), as its PDF. A `clientId` given here replaces the one it was made for. */
 export async function renderSavedShortSummaryPdf(
   id: string,
-  { clientId, portalClientId }: { clientId?: string | null; portalClientId?: string | null } = {},
+  {
+    clientId,
+    portalClientId,
+    look,
+    logos = {},
+  }: { clientId?: string | null; portalClientId?: string | null; look?: ReportStyle | null; logos?: LogoChoice } = {},
 ): Promise<{ filename: string; pdf: Buffer } | null> {
   const row = await prisma.shortSummary.findUnique({ where: { id } }).catch(() => null);
   if (!row) return null;
   // In the portal, only Short Summaries made for no client or for the viewer's own client.
   if (portalClientId !== undefined && row.clientId && row.clientId !== portalClientId) return null;
-  const [client, { logo }, settings] = await Promise.all([
+  const [client, { logo }, settings, clientLogo] = await Promise.all([
     loadReportClient(clientId === undefined ? row.clientId : clientId),
-    readReportAssets(),
+    readReportAssets(logos.harekar),
     loadReportSettings(),
+    clientLogoOverride(logos.client),
   ]);
   const day = row.date.toISOString().slice(0, 10);
   const items = (Array.isArray(row.items) ? row.items : []) as unknown as Parameters<typeof ShortSummariesDocument>[0]["items"];
-  const pdf = await renderToBuffer(
+  const pdf = await renderReportWithLook(
     ShortSummariesDocument({
       date: row.date,
       dateLabel: formatCoverDate(row.date),
@@ -178,8 +205,11 @@ export async function renderSavedShortSummaryPdf(
       items,
       client,
       logo,
+      clientLogo,
       harekarEmergency: settings.contacts.emergency,
     }),
+    "short",
+    look ?? settings.style,
   );
   const who = client ? `_${slug(client.name)}` : "";
   return { filename: `Short_Summaries_of_Major_Events_in_Kurdistan${who}.${day}.pdf`, pdf: Buffer.from(pdf) };

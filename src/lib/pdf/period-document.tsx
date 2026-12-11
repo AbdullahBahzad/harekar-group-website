@@ -63,6 +63,8 @@ export type PeriodPdfProps = {
   settings: ReportSettings;
   /** "Security trends" lines compared with the previous period (`report-trends.ts`). */
   trends?: string[];
+  /** The logo in the client's place when the download picked one (null = none); otherwise the client's own. */
+  clientLogo?: Buffer | null;
 };
 
 type Theme = {
@@ -74,7 +76,9 @@ type Theme = {
 /** Weekly and Monthly: gold bars, dark olive text. */
 const GOLD: Theme = { bar: "#ffc000", barText: "#4a442a", underline: false, heading: REPORT_INK };
 /** Six-week (custom) and Yearly: pale-blue bars, blue underlined titles. */
-const BLUE: Theme = { bar: "#dbe5f1", barText: "#0070c0", underline: true, heading: "#0070c0" };
+// barText #0070c1, not #0070c0: looks the same, but lets Report settings colour bar titles apart
+// from the blue headings on the white page (`report-look.ts`).
+const BLUE: Theme = { bar: "#dbe5f1", barText: "#0070c1", underline: true, heading: "#0070c0" };
 
 const RED = "#ff0000";
 
@@ -313,6 +317,7 @@ function LevelCell({ level, width }: { level: ThreatLevel | null; width: string 
 
 export function PeriodReportDocument(props: PeriodPdfProps) {
   const { kind, from, to, events, client, withSources, logo, coverPhoto, settings: cfg } = props;
+  const clientLogo = props.clientLogo !== undefined ? props.clientLogo : (client?.logo ?? null);
   const assessment = kind === "CUSTOM" || kind === "YEARLY";
   const theme = assessment ? BLUE : GOLD;
   const title = PERIOD_TITLE[kind];
@@ -697,18 +702,18 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
             <AorMap governorates={aor} items={aorEvents.map((e) => e.item)} area={client?.aorArea} name={client?.aorName} />
           </View>
         )}
-        {assessment && client?.logo && (
+        {assessment && clientLogo && (
           // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>
-          <Image src={client.logo} style={{ position: "absolute", left: 330, top: 440, width: 200, height: 110, objectFit: "contain" }} />
+          <Image src={clientLogo} style={{ position: "absolute", left: 330, top: 440, width: 200, height: 110, objectFit: "contain" }} />
         )}
         <View style={[styles.coverRule, { top: 618 }]} />
 
         <View style={{ position: "absolute", left: 22, top: 632, width: 240 }}>
-          {client?.logo && (
+          {clientLogo && (
             // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>
-            <Image src={client.logo} style={styles.clientLogo} />
+            <Image src={clientLogo} style={styles.clientLogo} />
           )}
-          <Text style={[styles.contactText, { marginTop: client?.logo ? 0 : 52 }]}>SECURITY EMERGENCY #</Text>
+          <Text style={[styles.contactText, { marginTop: clientLogo ? 0 : 52 }]}>SECURITY EMERGENCY #</Text>
           {client?.emergencyNumbers && <Text style={styles.contactText}>{client.emergencyNumbers}</Text>}
         </View>
         <View style={{ position: "absolute", right: 28, top: 632, width: 240, alignItems: "flex-end" }}>

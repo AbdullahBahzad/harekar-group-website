@@ -23,8 +23,14 @@ const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 export type TeamResult = { status: "ok" } | { status: "error"; reason: "name" | "title" | "photoType" | "photoSize" | "failed" };
 
+/**
+ * The team is shown on the About page (moved there from /team on 8 Dec 2026).
+ * That page is built ahead of time, so it must be rebuilt on every change —
+ * refreshing only the old /team page left hidden people showing on About.
+ */
 function refresh() {
   revalidatePath("/[locale]/admin/team", "page");
+  revalidatePath("/[locale]/(site)/about", "page");
   revalidatePath("/[locale]/(site)/team", "page");
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReportLogoInfo } from "@/lib/report-logos";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { setLearned, type LearnedTerm } from "@/lib/learned";
 import { useFormStatus } from "react-dom";
@@ -9,6 +10,9 @@ import Panel from "@/components/admin/Panel";
 import EventEditor from "@/components/admin/EventEditor";
 import HistoryBrowser from "@/components/news/HistoryBrowser";
 import CleanStoriesButton from "@/components/admin/CleanStoriesButton";
+import { RichTextEditor } from "@/components/admin/RichTextEditor";
+import { DEFAULT_REPORT_STYLE, type ReportStyle } from "@/lib/report-style";
+import { richOrPlain } from "@/lib/rich-text";
 import { loadConsoleReport } from "@/app/[locale]/admin/sources/history-actions";
 import type { HistoryEntry } from "@/lib/history-index";
 import type { PeriodKind } from "@/lib/report-periods";
@@ -90,7 +94,6 @@ const NO_LEARNED: LearnedTerm[] = [];
 const DEFAULT_LINKS: Record<PeriodKind, boolean> = { WEEKLY: false, MONTHLY: true, YEARLY: true, CUSTOM: true };
 
 export default function ReportConsole({
-  reports,
   canGenerate,
   sources: reportSources,
   // A page loaded before the deploy that added keyword fetching renders this
@@ -100,6 +103,8 @@ export default function ReportConsole({
   learned = NO_LEARNED,
   historyEntries = [],
   sourceLinks = DEFAULT_LINKS,
+  defaultLook = DEFAULT_REPORT_STYLE,
+  reportLogos = [],
 }: {
   reports: ConsoleReport[];
   canGenerate: boolean;
@@ -115,6 +120,10 @@ export default function ReportConsole({
   historyEntries?: HistoryEntry[];
   /** Report settings: which report kinds may print source links. */
   sourceLinks?: Record<PeriodKind, boolean>;
+  /** Report settings: the default colours, font and text size of the PDFs. */
+  defaultLook?: ReportStyle;
+  /** The report logo library — see `report-logos.ts`. */
+  reportLogos?: ReportLogoInfo[];
 }) {
   // The browser files headlines too (the fetch list, "Auto-fill"), with the same lessons as the server.
   setLearned(learned);
@@ -131,6 +140,8 @@ export default function ReportConsole({
   const [savedNotice, setSavedNotice] = useState(false);
   /** The day of the saved report loaded into the editor, if one is. */
   const [editingDate, setEditingDate] = useState<string | null>(null);
+  /** The saved report open in the review panel ("Edit"); null = a new report. */
+  const [editingId, setEditingId] = useState<string | null>(null);
   /** The client whose logo goes on downloaded PDFs; "" for none. */
   const [isPending, startTransition] = useTransition();
 
@@ -184,6 +195,8 @@ export default function ReportConsole({
   const [politicalIraq, setPoliticalIraq] = useState("Acceptable");
   const [weather, setWeather] = useState("");
   const [executiveSummary, setExecutiveSummary] = useState("");
+  /** The review editor's formatted copy of the summary; `executiveSummary` stays its plain text. */
+  const [executiveSummaryHtml, setExecutiveSummaryHtml] = useState("");
 
   type GovernorateRow = { risk: ThreatLevel; trend: RiskTrend; driver: string };
   const [governorateMatrix, setGovernorateMatrix] = useState<
@@ -459,37 +472,18 @@ export default function ReportConsole({
       return;
     }
 
-    // A day has one report: saving onto a day that already has one replaces
-    // it, so that only happens once the operator has said so.
-    const replacing = reports.some((report) => report.date.slice(0, 10) === date);
-    // Saving an opened report back onto its own day is the point of editing
-    // it, so that needs no second question.
-    if (
-      replacing &&
-      date !== editingDate &&
-      !window.confirm(
-        t("reports.replaceConfirm", {
-          date: formatDate(new Date(`${date}T00:00:00Z`), locale, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-            timeZone: "UTC",
-          }),
-        }),
-      )
-    ) {
-      return;
-    }
-
+    // Any number of reports per day: a new draft is saved as a new report,
+    // an opened one ("Edit") over itself.
     const formData = new FormData();
     formData.set("date", date);
-    if (replacing) formData.set("replaceExisting", "1");
+    if (editingId) formData.set("reportId", editingId);
     formData.set("kurdistanThreat", kurdistanThreat);
     formData.set("iraqThreat", iraqThreat);
     formData.set("politicalKurdistan", politicalKurdistan);
     formData.set("politicalIraq", politicalIraq);
     formData.set("weather", weather);
     formData.set("executiveSummary", executiveSummary);
+    formData.set("executiveSummaryHtml", executiveSummaryHtml);
     // Always all 19, in `GOVERNORATES` order — position is how the action
     // matches each value back to its governorate; see `readGovernorateMatrix`.
     for (const { key } of GOVERNORATES) {
@@ -501,6 +495,7 @@ export default function ReportConsole({
     for (const item of draftItems) {
       formData.append("finalTitle", item.title);
       formData.append("finalBody", item.body);
+      formData.append("finalBodyHtml", item.bodyHtml ?? "");
       formData.append("finalUrl", item.url ?? "");
       formData.append("finalRegion", item.region);
       formData.append("finalCategory", item.category ?? "");
@@ -519,13 +514,14 @@ export default function ReportConsole({
     startTransition(async () => {
       try {
         const result = await saveReport(formData);
-        if (result.status === "exists") {
-          // Someone saved this day after the page loaded; nothing was written.
-          setErrorKey("reports.replaceRefused");
+        if (result.status === "missing") {
+          // The report being edited was deleted meanwhile; nothing was written.
+          setErrorKey("reports.editMissing");
           return;
         }
         setDraftItems(null);
         setEditingDate(null);
+        setEditingId(null);
         setSources([newRow()]);
         setSavedNotice(true);
         setTimeout(() => setSavedNotice(false), 4000);
@@ -540,6 +536,7 @@ export default function ReportConsole({
     setErrorKey(null);
     const day = report.date.slice(0, 10);
     setEditingDate(day);
+    setEditingId(report.id);
     setDate(day);
     setKurdistanThreat(report.kurdistanThreat);
     setIraqThreat(report.iraqThreat);
@@ -547,6 +544,7 @@ export default function ReportConsole({
     setPoliticalIraq(report.politicalIraq ?? "");
     setWeather(report.weather ?? "");
     setExecutiveSummary(report.executiveSummary ?? "");
+    setExecutiveSummaryHtml(richOrPlain(report.executiveSummary ?? "", report.executiveSummaryHtml));
     const saved = new Map((report.content.governorates ?? []).map((row) => [row.governorate, row]));
     setGovernorateMatrix(
       Object.fromEntries(
@@ -998,12 +996,14 @@ export default function ReportConsole({
                 </div>
 
                 <Field label={t("reports.executiveSummary")}>
-                  <textarea
-                    value={executiveSummary}
-                    onChange={(e) => setExecutiveSummary(e.target.value)}
+                  <RichTextEditor
+                    value={richOrPlain(executiveSummary, executiveSummaryHtml)}
+                    onChange={(html, plain) => {
+                      setExecutiveSummaryHtml(html);
+                      setExecutiveSummary(plain);
+                    }}
                     placeholder={t("reports.executiveSummaryPlaceholder")}
-                    rows={4}
-                    className="border-bone/16 bg-white text-bone focus:border-gold w-full resize-y border px-3 py-2 text-sm outline-none transition-colors"
+                    ariaLabel={t("reports.executiveSummary")}
                   />
                   <p className="text-bone/45 mt-1.5 text-xs">
                     {t("reports.executiveSummaryHint")}
@@ -1095,6 +1095,7 @@ export default function ReportConsole({
                 </details>
 
                 <div className="border-bone/12 space-y-3 border-t pt-4">
+                  <p className="text-bone/45 text-xs">{t("reports.textEditor.editorOnly")}</p>
                   {draftItems.map((item, i) => (
                     <div
                       key={i}
@@ -1140,13 +1141,12 @@ export default function ReportConsole({
                         }
                         className="border-bone/16 bg-white text-bone focus:border-gold w-full border px-3 py-2 text-sm font-semibold outline-none transition-colors"
                       />
-                      <textarea
-                        value={item.body}
-                        onChange={(e) =>
-                          updateDraftItem(i, { body: e.target.value })
+                      <RichTextEditor
+                        value={richOrPlain(item.body, item.bodyHtml)}
+                        onChange={(html, plain) =>
+                          updateDraftItem(i, { body: plain, bodyHtml: html })
                         }
-                        rows={4}
-                        className="border-bone/16 bg-white text-bone focus:border-gold w-full resize-y border px-3 py-2 text-sm leading-relaxed outline-none transition-colors"
+                        ariaLabel={item.title}
                       />
                       {item.url && (
                         <p dir="ltr" className="text-bone/56 truncate text-start text-xs">
@@ -1185,6 +1185,7 @@ export default function ReportConsole({
                     onClick={() => {
                       setDraftItems(null);
                       setEditingDate(null);
+                      setEditingId(null);
                     }}
                     className="border-bone/26 text-bone/70 hover:border-gold hover:text-gold-deep cursor-pointer border px-4 py-2 text-xs transition-colors"
                   >
@@ -1218,6 +1219,8 @@ export default function ReportConsole({
             entries={historyEntries}
             clients={clients.map(({ id, name }) => ({ id, name }))}
             sourceLinks={sourceLinks}
+            defaultLook={defaultLook}
+            logos={reportLogos}
             onEditDaily={(id) =>
               startTransition(async () => {
                 const report = await loadConsoleReport(id);

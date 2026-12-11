@@ -46,7 +46,7 @@ export async function getReportSummaries(
 ): Promise<PublicReportSummary[]> {
   try {
     const rows = await prisma.dailyReport.findMany({
-      orderBy: { date: "desc" },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       take,
       // Only a count of the events — no write-up is fetched for an
       // unentitled reader at all.
@@ -77,7 +77,7 @@ export async function getReportSummaries(
 export async function getFullReports(take = 8): Promise<PublicReport[]> {
   try {
     const rows = await prisma.dailyReport.findMany({
-      orderBy: { date: "desc" },
+      orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       take,
       include: REPORT_WITH_EVENTS,
     });

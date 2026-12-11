@@ -390,11 +390,10 @@ model DailyReport {
   id                 String      @id @default(cuid())
   /// The day this report covers, independent of when it was generated.
   ///
-  /// Unique, and normalised to UTC midnight before it is written (see
-  /// `readMeta`). A day has one Daily Security Report; saving the same day
-  /// twice means the analyst revised it, so the second save replaces the first
-  /// rather than leaving two rows for operations to choose between.
-  date               DateTime    @unique
+  /// Normalised to UTC midnight before it is written (see `readMeta`). Not
+  /// unique: Harekar may file any number of Daily reports for one day (client
+  /// request, 11 Dec 2026). Editing a report saves over that report only.
+  date               DateTime
   kurdistanThreat    ThreatLevel @default(MODERATE)
   iraqThreat         ThreatLevel @default(HIGH)
   politicalKurdistan String?
@@ -416,6 +415,8 @@ model DailyReport {
   updatedAt   DateTime @updatedAt
   createdById String?
   createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([date])
 }
 
 /// The five sections a Daily Security Report is organised into.
@@ -973,6 +974,19 @@ model ReportSettings {
   coverPhoto     Bytes?
   coverPhotoType String?
   updatedAt      DateTime @updatedAt
+}
+
+/// Logos Harekar can put on reports (Report settings → Logos): other versions
+/// of Harekar's own logo, partners, one-off customers. Report settings picks
+/// the default Harekar logo; a single download can pick any of these for the
+/// Harekar or the client place (`hlogo` / `clogo`, see src/lib/report-logos.ts).
+model ReportLogo {
+  id        String   @id @default(cuid())
+  name      String
+  data      Bytes
+  /// "image/png" or "image/jpeg".
+  type      String
+  createdAt DateTime @default(now())
 }
 
 /// What the auto-filing learned from analysts' corrections (src/lib/learn.ts):

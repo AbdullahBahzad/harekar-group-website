@@ -47,7 +47,7 @@ function fetchOne(id: string) {
 /** The most recently filed brief — the portal's default "today" view. */
 export async function getLatestBrief(): Promise<ConsoleReport | null> {
   const report = await prisma.dailyReport.findFirst({
-    orderBy: { date: "desc" },
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: {
       createdBy: { select: { name: true, email: true } },
       ...REPORT_WITH_EVENTS,
@@ -60,7 +60,7 @@ export async function getLatestBrief(): Promise<ConsoleReport | null> {
  * read from this one list, just render it differently. */
 export async function getRecentBriefs(take: number): Promise<ConsoleReport[]> {
   const rows = await prisma.dailyReport.findMany({
-    orderBy: { date: "desc" },
+    orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: {
       createdBy: { select: { name: true, email: true } },
       ...REPORT_WITH_EVENTS,

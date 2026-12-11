@@ -1,8 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { Font, renderToBuffer } from "@react-pdf/renderer";
+import { Font } from "@react-pdf/renderer";
+import { renderReportWithLook } from "./report-look";
+import type { ReportStyle } from "@/lib/report-style";
 import { ReportDocument, type ReportPdfItem } from "./report-document";
-import { loadCoverPhoto } from "@/lib/report-settings-store";
+import { loadCoverPhoto, loadReportSettings } from "@/lib/report-settings-store";
+import { harekarLogoFor } from "@/lib/report-logos";
 import type { GovernorateRiskEntry, ThreatLevel } from "@/lib/report-shape";
 
 /*
@@ -45,13 +48,34 @@ Font.register({
   ],
 });
 
+/*
+ * The other report fonts Report settings can choose (all OFL, licences beside
+ * them): Carlito is drawn to Calibri's metrics; PT Serif, PT Sans and Lato are
+ * plain modern faces. Noto Naskh Arabic stays the fallback for every one.
+ */
+for (const [family, file] of [
+  ["Carlito", "Carlito"],
+  ["PTSerif", "PT_Serif-Web"],
+  ["PTSans", "PT_Sans-Web"],
+  ["Lato", "Lato"],
+] as const) {
+  Font.register({
+    family,
+    fonts: [
+      { src: path.join(FONT_DIR, `${file}-Regular.ttf`) },
+      { src: path.join(FONT_DIR, `${file}-Bold.ttf`), fontWeight: "bold" },
+      { src: path.join(FONT_DIR, `${file}-Italic.ttf`), fontStyle: "italic" },
+      { src: path.join(FONT_DIR, `${file}-BoldItalic.ttf`), fontWeight: "bold", fontStyle: "italic" },
+    ],
+  });
+}
+
 /**
  * The cover assets, read once per render rather than embedded in the
  * component tree — `@react-pdf/renderer`'s `<Image>` wants raw bytes, and
  * reading a public asset from disk is the one thing a document component
  * (shared with nothing server-only in mind) should not do itself.
  */
-const LOGO_PATH = path.join(process.cwd(), "public", "pdf", "harekar-guarding-logo.png");
 /** The Erbil Citadel photograph from the template's cover. */
 const COVER_PHOTO_PATH = path.join(process.cwd(), "public", "pdf", "erbil-citadel.jpg");
 
@@ -69,6 +93,10 @@ export type RenderReportPdfInput = {
   withSources: boolean;
   /** A client's logo for the cover (PNG or JPEG bytes), when one was picked. */
   clientLogo?: Buffer | null;
+  /** A look for this one download; otherwise the default from Report settings. */
+  look?: ReportStyle | null;
+  /** Harekar's logo for this one download (`hlogo`); otherwise the default. */
+  harekarLogo?: string | null;
 };
 
 /** `17 August 2026`, matching the template's own date format. */
@@ -81,10 +109,15 @@ function formatCoverDate(date: Date): string {
   });
 }
 
-/** Harekar's logo and the cover photo, for any report document. */
-export async function readReportAssets(): Promise<{ logo: Buffer; coverPhoto: Buffer }> {
+/**
+ * Harekar's logo and the cover photo, for any report document. The logo is
+ * the one this download asked for (`hlogo`), else Report settings' default,
+ * else the original (`lib/report-logos.ts`).
+ */
+export async function readReportAssets(harekarLogo?: string | null): Promise<{ logo: Buffer; coverPhoto: Buffer }> {
   // The photo uploaded in Report settings, otherwise the template's own.
-  const [logo, uploaded] = await Promise.all([readFile(LOGO_PATH), loadCoverPhoto()]);
+  const [settings, uploaded] = await Promise.all([loadReportSettings(), loadCoverPhoto()]);
+  const logo = await harekarLogoFor(harekarLogo, settings.harekarLogoId);
   return { logo, coverPhoto: uploaded?.data ?? (await readFile(COVER_PHOTO_PATH)) };
 }
 
@@ -93,9 +126,9 @@ export { formatCoverDate };
 export async function renderReportPdf(
   report: RenderReportPdfInput,
 ): Promise<Buffer> {
-  const { logo, coverPhoto } = await readReportAssets();
+  const { logo, coverPhoto } = await readReportAssets(report.harekarLogo);
 
-  return renderToBuffer(
+  return renderReportWithLook(
     ReportDocument({
       date: report.date,
       dateLabel: formatCoverDate(report.date),
@@ -112,5 +145,7 @@ export async function renderReportPdf(
       coverPhoto,
       clientLogo: report.clientLogo ?? null,
     }),
+    "daily",
+    report.look,
   );
 }

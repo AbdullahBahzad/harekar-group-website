@@ -96,3 +96,38 @@ export async function trainModelNow(): Promise<void> {
   await trainStoryModel();
   revalidatePath("/[locale]/admin/sources", "page");
 }
+
+const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+
+export type ReportLogoResult =
+  | { status: "ok"; logo: { id: string; name: string } }
+  | { status: "error"; reason: "logoType" | "logoSize" | "logoName" | "failed" };
+
+/** Adds a logo to the report logo library (`name`, `file`: PNG or JPEG, at most 2 MB). */
+export async function uploadReportLogo(formData: FormData): Promise<ReportLogoResult> {
+  await assertReportsAccess();
+  const name = String(formData.get("name") ?? "").trim().slice(0, 80);
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0 || !PHOTO_TYPES.has(file.type)) return { status: "error", reason: "logoType" };
+  if (file.size > MAX_LOGO_BYTES) return { status: "error", reason: "logoSize" };
+  const label = name || file.name.replace(/\.[a-z0-9]+$/i, "").slice(0, 80);
+  if (!label) return { status: "error", reason: "logoName" };
+  try {
+    const row = await prisma.reportLogo.create({
+      data: { name: label, data: new Uint8Array(await file.arrayBuffer()), type: file.type },
+      select: { id: true, name: true },
+    });
+    revalidatePath("/[locale]/admin/sources", "page");
+    return { status: "ok", logo: row };
+  } catch (error) {
+    console.error("Failed to save report logo", error);
+    return { status: "error", reason: "failed" };
+  }
+}
+
+/** Removes a logo from the library. Reports that used it fall back to the default / original. */
+export async function deleteReportLogo(id: string): Promise<void> {
+  await assertReportsAccess();
+  await prisma.reportLogo.deleteMany({ where: { id } });
+  revalidatePath("/[locale]/admin/sources", "page");
+}

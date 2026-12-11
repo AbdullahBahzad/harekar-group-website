@@ -1,3 +1,7 @@
+import { clientLogoOverride, type LogoChoice } from "@/lib/report-logos";
+import { baghdadTime } from "@/lib/history-index";
+import { loadReportSettings } from "@/lib/report-settings-store";
+import { decodeLook, type ReportStyle } from "@/lib/report-style";
 import { prisma } from "@/lib/prisma";
 import { renderReportPdf } from "@/lib/pdf/render-report-pdf";
 import { reportEmailFilename } from "@/lib/report-email";
@@ -14,7 +18,12 @@ import { REPORT_WITH_EVENTS, reportContentOf } from "@/lib/report-load";
  */
 export async function renderSavedReportPdf(
   id: string,
-  { withSources, clientId }: { withSources: boolean; clientId?: string | null },
+  {
+    withSources,
+    clientId,
+    look,
+    logos = {},
+  }: { withSources: boolean; clientId?: string | null; look?: ReportStyle | null; logos?: LogoChoice },
 ): Promise<{ dateLabel: string; filename: string; pdf: Buffer } | null> {
   const report = await prisma.dailyReport.findUnique({
     where: { id },
@@ -30,7 +39,12 @@ export async function renderSavedReportPdf(
         .findUnique({ where: { id: clientId }, select: { logoData: true } })
         .catch(() => null)
     : null;
-  const dateLabel = report.date.toISOString().slice(0, 10);
+  // Several reports on one date: the time it was made (Baghdad) tells the files apart.
+  const sameDay = await prisma.dailyReport.count({ where: { date: report.date } }).catch(() => 1);
+  // A library logo (or none) in the client's place, when the download asked.
+  const override = await clientLogoOverride(logos.client);
+  const day = report.date.toISOString().slice(0, 10);
+  const dateLabel = sameDay > 1 ? `${day} ${baghdadTime(report.createdAt)}` : day;
 
   const pdf = Buffer.from(
     await renderReportPdf({
@@ -44,11 +58,24 @@ export async function renderSavedReportPdf(
       items: content.items,
       governorates: content.governorates ?? [],
       withSources,
-      clientLogo: client?.logoData ? Buffer.from(client.logoData) : null,
+      clientLogo: override !== undefined ? override : client?.logoData ? Buffer.from(client.logoData) : null,
+      look,
+      harekarLogo: logos.harekar,
     }),
   );
 
-  return { dateLabel, filename: reportEmailFilename(dateLabel, withSources), pdf };
+  return { dateLabel, filename: reportEmailFilename(dateLabel.replace(" ", "-").replace(":", ""), withSources), pdf };
+}
+
+/**
+ * `?look=` — a look for this one download (admin only), over the default
+ * from Report settings. Null = the default.
+ */
+export async function requestedLook(request: Request): Promise<ReportStyle | null> {
+  const value = new URL(request.url).searchParams.get("look");
+  if (!value) return null;
+  const settings = await loadReportSettings();
+  return decodeLook(value, settings.style);
 }
 
 /** `?sources=0` asks for the version without source links; anything else gets them. */

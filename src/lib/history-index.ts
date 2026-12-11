@@ -32,6 +32,8 @@ export type HistoryEntry = {
   reportDate: string;
   /** The day it was made, `YYYY-MM-DD` in Baghdad time — where History files it. */
   madeOn: string;
+  /** The time it was made, `HH:MM` in Baghdad time — tells same-day reports apart. */
+  madeAt: string;
   /** The report date differs from the day it was made. */
   dateByHand: boolean;
   itemCount: number;
@@ -42,6 +44,8 @@ export type HistoryEntry = {
 
 const BAGHDAD_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Baghdad", year: "numeric", month: "2-digit", day: "2-digit" });
 export const baghdadDay = (date: Date) => BAGHDAD_DAY.format(date);
+const BAGHDAD_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Baghdad", hour: "2-digit", minute: "2-digit", hour12: false });
+export const baghdadTime = (date: Date) => BAGHDAD_TIME.format(date);
 const utcDay = (date: Date) => date.toISOString().slice(0, 10);
 
 function toEvent(item: ReportNewsItem, date: string): HistoryEvent {
@@ -62,7 +66,7 @@ function toEvent(item: ReportNewsItem, date: string): HistoryEvent {
  */
 export async function loadHistoryIndex({ portal = false, clientId = null }: { portal?: boolean; clientId?: string | null } = {}): Promise<HistoryEntry[]> {
   const [daily, events, shorts, clients] = await Promise.all([
-    prisma.dailyReport.findMany({ select: { id: true, date: true, createdAt: true }, orderBy: { date: "desc" } }),
+    prisma.dailyReport.findMany({ select: { id: true, date: true, createdAt: true }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] }),
     prisma.reportEvent.findMany(),
     prisma.shortSummary
       .findMany({
@@ -85,7 +89,7 @@ export async function loadHistoryIndex({ portal = false, clientId = null }: { po
     const reportDate = utcDay(r.date);
     const madeOn = baghdadDay(r.createdAt);
     const list = byReport.get(r.id) ?? [];
-    return { id: r.id, style: "DAILY", reportDate, madeOn, dateByHand: reportDate !== madeOn, itemCount: list.length, events: list, clientName: null };
+    return { id: r.id, style: "DAILY", reportDate, madeOn, madeAt: baghdadTime(r.createdAt), dateByHand: reportDate !== madeOn, itemCount: list.length, events: list, clientName: null };
   });
   const dailyDate = new Map(daily.map((r) => [r.id, utcDay(r.date)]));
   for (const s of shorts) {
@@ -100,6 +104,7 @@ export async function loadHistoryIndex({ portal = false, clientId = null }: { po
       style: "SHORT",
       reportDate,
       madeOn,
+      madeAt: baghdadTime(s.createdAt),
       dateByHand: fromDate ? reportDate !== fromDate : reportDate !== madeOn,
       itemCount: items.length,
       events: items.map((item) => toEvent(item, reportDate)),

@@ -1,7 +1,7 @@
 import * as cheerio from "cheerio";
 import { safeFetchText } from "@/lib/safe-fetch";
 import { sortByRelevance } from "@/lib/headline-relevance";
-import { detectHeadlineDate } from "@/lib/headline-date";
+import { detectArticleDate, detectHeadlineDate } from "@/lib/headline-date";
 
 /** `date` is `YYYY-MM-DD`, best-effort — `null` when no source in
  * `headline-date.ts` found one on the homepage. */
@@ -139,5 +139,52 @@ export async function fetchHeadlines(sourceUrl: string): Promise<Headline[]> {
     url,
     date,
   }));
-  return sortByRelevance(found).slice(0, MAX_HEADLINES_PER_SOURCE);
+  const kept = sortByRelevance(found).slice(0, MAX_HEADLINES_PER_SOURCE);
+
+  // The homepage is a poor witness for dates: most outlets print none there,
+  // and the ones that do can sit beside the wrong story. The article page
+  // states the date the outlet shows its readers, so that wins; the
+  // homepage guess is kept only when the article cannot be read.
+  const articleDates = await mapLimited(kept, ARTICLE_DATE_CONCURRENCY, (headline) => articleDate(headline.url));
+  return kept.map((headline, i) => ({ ...headline, date: articleDates[i] ?? headline.date }));
+}
+
+/** Article pages read at once per outlet, so one fetch is not a burst of 20. */
+const ARTICLE_DATE_CONCURRENCY = 5;
+
+/**
+ * Article dates already read, by URL. A story's publish date never changes,
+ * and the same front page is fetched again and again through the day, so
+ * each article is opened once. Bounded so a long-running server does not
+ * grow it forever; misses are not stored, so a page that failed is retried.
+ */
+const articleDateCache = new Map<string, string>();
+const ARTICLE_DATE_CACHE_MAX = 5000;
+
+async function articleDate(url: string): Promise<string | null> {
+  const cached = articleDateCache.get(url);
+  if (cached) return cached;
+  const html = await safeFetchText(url, 6000).catch(() => null);
+  const date = html ? detectArticleDate(html) : null;
+  if (date) {
+    if (articleDateCache.size >= ARTICLE_DATE_CACHE_MAX) {
+      const oldest = articleDateCache.keys().next().value;
+      if (oldest !== undefined) articleDateCache.delete(oldest);
+    }
+    articleDateCache.set(url, date);
+  }
+  return date;
+}
+
+async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await fn(items[i]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }

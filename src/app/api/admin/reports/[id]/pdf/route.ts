@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { renderSavedReportPdf, wantsSources } from "@/lib/pdf/saved-report";
+import { renderSavedReportPdf, requestedLook, wantsSources } from "@/lib/pdf/saved-report";
 import { renderShortSummariesPdf } from "@/lib/pdf/extra-reports";
+import { requestedLogos } from "@/lib/report-logos";
 
 /**
  * Renders a saved Daily Security Report as the branded PDF, on demand.
@@ -35,11 +36,17 @@ export async function GET(
   try {
     // `style=short`: the same day as Short Summaries of Major Events — always
     // without sources, as the client asked.
+    // `look=`: colours, font and text size for this one download.
+    const look = await requestedLook(request);
+    // `hlogo=` / `clogo=`: Harekar's and the client's logo for this one download.
+    const logos = requestedLogos(request);
     rendered = search.get("style") === "short"
-      ? await renderShortSummariesPdf(id, search.get("client"))
+      ? await renderShortSummariesPdf(id, search.get("client"), look, logos)
       : await renderSavedReportPdf(id, {
       withSources: wantsSources(request),
       clientId: new URL(request.url).searchParams.get("client"),
+      look,
+      logos,
     });
   } catch (error) {
     console.error("Failed to render report PDF", error);

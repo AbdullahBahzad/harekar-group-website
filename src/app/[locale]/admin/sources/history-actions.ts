@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { storableRich } from "@/lib/rich-text";
 import type { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -37,6 +38,10 @@ export async function loadConsoleReport(id: string): Promise<ConsoleReport | nul
     include: { createdBy: { select: { name: true, email: true } }, ...REPORT_WITH_EVENTS },
   });
   if (!report) return null;
+  // The formatted copies saved by the review editor (see `lib/rich-text.ts`).
+  const rich = ((report.content ?? {}) as { rich?: { summary?: unknown; bodies?: unknown } }).rich ?? {};
+  const bodies = Array.isArray(rich.bodies) ? rich.bodies : [];
+  const content = reportContentOf(report);
   return {
     id: report.id,
     date: report.date.toISOString(),
@@ -46,7 +51,14 @@ export async function loadConsoleReport(id: string): Promise<ConsoleReport | nul
     politicalIraq: report.politicalIraq,
     weather: report.weather,
     executiveSummary: report.executiveSummary,
-    content: reportContentOf(report),
+    executiveSummaryHtml: typeof rich.summary === "string" ? storableRich(report.executiveSummary ?? "", rich.summary) : null,
+    content: {
+      ...content,
+      items: content.items.map((item, i) => ({
+        ...item,
+        bodyHtml: typeof bodies[i] === "string" ? storableRich(item.body, bodies[i] as string) : null,
+      })),
+    },
     createdAt: report.createdAt.toISOString(),
     updatedAt: report.updatedAt.toISOString(),
     createdByName: report.createdBy?.name ?? report.createdBy?.email ?? null,

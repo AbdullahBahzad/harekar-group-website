@@ -175,6 +175,11 @@ export type ReportNewsItem = {
   places?: EventPlace[];
   /** Details entered or corrected by hand. */
   manual?: ManualField[];
+  /**
+   * The review editor's formatted copy of `body` (bold, italic…, see
+   * `lib/rich-text.ts`). Editor only: every other reader uses `body`.
+   */
+  bodyHtml?: string | null;
 };
 
 /**
@@ -293,6 +298,8 @@ export type ConsoleReport = {
   weather: string | null;
   /** The analyst's overview paragraph — see the field's own doc on the model. */
   executiveSummary: string | null;
+  /** The editor's formatted copy of `executiveSummary`; only the console's "Edit" loads it. */
+  executiveSummaryHtml?: string | null;
   content: ReportContent;
   createdAt: string;
   updatedAt: string;

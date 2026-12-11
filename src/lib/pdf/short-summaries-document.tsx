@@ -60,6 +60,7 @@ export function ShortSummariesDocument({
   items,
   client,
   logo,
+  clientLogo: chosenLogo,
   harekarEmergency = "07504457862 – 07504580092",
 }: {
   date: Date;
@@ -71,7 +72,10 @@ export function ShortSummariesDocument({
   logo: Buffer;
   /** Harekar's emergency line, from Report settings. */
   harekarEmergency?: string;
+  /** The logo in the client's place when the download picked one (null = none); otherwise the client's own. */
+  clientLogo?: Buffer | null;
 }) {
+  const clientLogo = chosenLogo !== undefined ? chosenLogo : (client?.logo ?? null);
   const { sections } = orderReportEvents(items);
   const aor = client?.aorGovernorates ?? [];
 
@@ -82,7 +86,7 @@ export function ShortSummariesDocument({
           {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
           <Image src={logo} style={styles.harekarLogo} />
           {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
-          {client?.logo && <Image src={client.logo} style={styles.clientLogo} />}
+          {clientLogo && <Image src={clientLogo} style={styles.clientLogo} />}
         </View>
         <Text style={styles.title}>Short Summaries of Major Events in Kurdistan</Text>
         <Text style={styles.date}>{dateLabel}</Text>

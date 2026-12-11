@@ -1,5 +1,6 @@
 import type { PeriodKind } from "@/lib/report-periods";
 import type { ThreatLevel } from "@/lib/report-shape";
+import { DEFAULT_REPORT_STYLE, resolveReportStyle, type ReportStyle } from "@/lib/report-style";
 
 /**
  * Report settings — every fixed word, number and choice in the Weekly,
@@ -78,6 +79,10 @@ export type ReportSettings = {
    * option, and web addresses inside story text are taken out too.
    */
   sourceLinks: Record<PeriodKind, boolean>;
+  /** Colours, font and text size of every report PDF (see `lib/report-style.ts`). */
+  style: ReportStyle;
+  /** Harekar's logo on reports: a `ReportLogo` id, or null for the original. */
+  harekarLogoId: string | null;
 };
 
 const standard: SectionSetting[] = SECTION_KEYS.map((key) => ({ key, show: true }));
@@ -141,6 +146,8 @@ export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
   },
   footer: "CONFIDENTIAL\nWWW.HAREKARGROUP.COM",
   sourceLinks: { WEEKLY: false, MONTHLY: true, YEARLY: true, CUSTOM: true },
+  style: DEFAULT_REPORT_STYLE,
+  harekarLogoId: null,
 };
 
 const LEVELS = new Set(["LOW", "MODERATE", "HIGH", "CRITICAL"]);
@@ -229,6 +236,8 @@ export function resolveReportSettings(stored: unknown): ReportSettings {
       YEARLY: obj(s.sourceLinks).YEARLY === undefined ? d.sourceLinks.YEARLY : obj(s.sourceLinks).YEARLY === true,
       CUSTOM: obj(s.sourceLinks).CUSTOM === undefined ? d.sourceLinks.CUSTOM : obj(s.sourceLinks).CUSTOM === true,
     },
+    style: resolveReportStyle(s.style),
+    harekarLogoId: typeof s.harekarLogoId === "string" && s.harekarLogoId.length <= 64 && s.harekarLogoId ? s.harekarLogoId : null,
   };
 }
 

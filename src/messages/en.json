@@ -1352,8 +1352,6 @@
       "politicalKurdistan": "Political situation — Kurdistan",
       "politicalIraq": "Political situation — Iraq wide",
       "saveReport": "Save report",
-      "replaceConfirm": "A report for {date} already exists. Replace it with this one? The saved report will be overwritten.",
-      "replaceRefused": "A report for this date was saved by someone else while you were working, so nothing was saved. Reload the page to see it, then save again to replace it.",
       "discard": "Discard",
       "history": "History",
       "historyEmpty": "No reports yet.",
@@ -1476,7 +1474,7 @@
         "addedByHandHint": "Details marked with a dot were entered manually."
       },
       "editReport": "Edit",
-      "editingNotice": "Editing the saved report of {date}. Saving replaces it.",
+      "editingNotice": "Editing a saved report of {date}. Saving updates this report only; other reports of the same day stay as they are.",
       "clients": {
         "title": "Report clients",
         "intro": "Each client's logo, emergency numbers and area of responsibility (AOR). Add a client once, then pick it when downloading a report.",
@@ -1602,6 +1600,14 @@
           "photoType": "The photo must be PNG or JPEG.",
           "photoSize": "The photo is larger than 4MB.",
           "failed": "Could not save. Please try again."
+        },
+        "look": {
+          "title": "Report look (colours, font, text size)",
+          "hint": "Used by every report PDF: Daily, Short Summaries, Weekly, Monthly, Six-week and Yearly. Save as default to use it from now on; a single download can still use its own look (History → export)."
+        },
+        "logos": {
+          "title": "Logos",
+          "hint": "Choose Harekar's logo for every report, and keep a library of logos to use on single downloads."
         }
       },
       "export": {
@@ -1626,7 +1632,75 @@
         "cleaned": "{checked} stories checked, {changed} cleaned.",
         "cleanFailed": "Could not clean the stories. Please try again."
       },
-      "shortSummariesPdf": "Short Summaries PDF"
+      "shortSummariesPdf": "Short Summaries PDF",
+      "textEditor": {
+        "toolbar": "Text formatting",
+        "bold": "Bold (Ctrl/Cmd+B)",
+        "italic": "Italic (Ctrl/Cmd+I)",
+        "underline": "Underline (Ctrl/Cmd+U)",
+        "highlight": "Highlight (Ctrl/Cmd+Shift+H)",
+        "clear": "Clear formatting",
+        "clearShort": "Clear",
+        "undo": "Undo",
+        "redo": "Redo",
+        "editorOnly": "Formatting is kept here when you reopen the report. The PDF and portal show plain text."
+      },
+      "look": {
+        "font": "Font",
+        "textSize": "Text size",
+        "textSizeHint": "100% = Harekar's original. The Daily report's cover keeps its text size (its layout is fixed); colours and font still change there.",
+        "groups": {
+          "all": "All reports",
+          "daily": "Daily and Short Summaries",
+          "weekly": "Weekly and Monthly",
+          "assessment": "Six-week and Yearly"
+        },
+        "colors": {
+          "text": "Text and lines",
+          "link": "Links and emails",
+          "headingRow": "Heading rows",
+          "headingRowText": "Heading row text",
+          "labelCell": "Label column (Date:, Title:)",
+          "contentCell": "Story cells",
+          "weeklyBar": "Section bars",
+          "weeklyBarText": "Section bar text",
+          "assessmentBar": "Section bars",
+          "assessmentBarText": "Section bar text",
+          "assessmentHeading": "Blue headings"
+        },
+        "undoColor": "original",
+        "originalColor": "Back to the original colour",
+        "original": "Back to Harekar's original look",
+        "preview": "Preview",
+        "ownLook": "Own look for this download",
+        "ownLookHint": "Change colours, font and text size just for this PDF. The default stays as set in Report settings.",
+        "hardToRead": "Hard to read: {parts} is too close in colour to its background."
+      },
+      "editMissing": "The report you were editing was deleted meanwhile; nothing was saved.",
+      "logos": {
+        "name": "Logo name",
+        "namePlaceholder": "e.g. Harekar 2027, Toyota new",
+        "file": "Logo file (PNG or JPEG)",
+        "upload": "Upload logo",
+        "uploading": "Uploading…",
+        "harekarDefault": "Harekar logo on every report (click to choose):",
+        "original": "Harekar original",
+        "libraryHint": "Upload any logo here: other versions of Harekar's logo, client or partner logos. Each one can be chosen in History's export box for a single download. Click Save as default to keep the Harekar logo choice.",
+        "deleteConfirm": "Delete the logo \"{name}\"? Reports using it go back to the default logo.",
+        "delete": "Delete {name}",
+        "harekarLogo": "Harekar logo",
+        "clientLogo": "Client logo",
+        "asDefault": "As in Report settings",
+        "clientsOwn": "The chosen client's own",
+        "none": "No client logo",
+        "addNew": "+ Upload a logo",
+        "errors": {
+          "logoType": "Use a PNG or JPEG image.",
+          "logoSize": "The logo must be 2 MB or smaller.",
+          "logoName": "Give the logo a name.",
+          "failed": "Could not save the logo. Try again."
+        }
+      }
     },
     "emailing": {
       "title": "Client emailing",
@@ -2149,7 +2223,8 @@
         "dailyOnlyNote": "Export uses Daily Security Reports only. Short Summaries are never included.",
         "same": "Same for admin and client.",
         "noDaily": "No Daily Security Report was made on this day.",
-        "badDates": "Choose valid dates (at most about a year apart)."
+        "badDates": "Choose valid dates (at most about a year apart).",
+        "whichDaily": "Which Daily report"
       }
     },
     "categories": {

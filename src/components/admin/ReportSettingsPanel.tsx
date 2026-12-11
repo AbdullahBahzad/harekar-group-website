@@ -1,8 +1,11 @@
 "use client";
 
+import { LogoLibrary } from "@/components/admin/ReportLogos";
+import type { ReportLogoInfo } from "@/lib/report-logos";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import Panel from "@/components/admin/Panel";
+import { ReportLookEditor } from "@/components/admin/ReportLookEditor";
 import { resetReportSettings, saveReportSettings } from "@/app/[locale]/admin/sources/settings-actions";
 import {
   DEFAULT_REPORT_SETTINGS,
@@ -26,9 +29,19 @@ const small = "border-bone/26 text-bone/75 hover:border-gold min-h-8 cursor-poin
  * applies to every report downloaded from then on; "Reset" goes back to the
  * wording of Harekar's own report files.
  */
-export default function ReportSettingsPanel({ initial, photoVersion }: { initial: ReportSettings; photoVersion: string }) {
+export default function ReportSettingsPanel({
+  initial,
+  photoVersion,
+  logos: initialLogos = [],
+}: {
+  initial: ReportSettings;
+  photoVersion: string;
+  /** The report logo library — see `report-logos.ts`. */
+  logos?: ReportLogoInfo[];
+}) {
   const t = useTranslations("admin.reports.settings");
   const [cfg, setCfg] = useState<ReportSettings>(initial);
+  const [logos, setLogos] = useState<ReportLogoInfo[]>(initialLogos);
   const [open, setOpen] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState(`/api/admin/report-settings/photo?v=${encodeURIComponent(photoVersion)}`);
@@ -82,6 +95,21 @@ export default function ReportSettingsPanel({ initial, photoVersion }: { initial
         <p className="text-bone/55 text-xs leading-relaxed">{t("intro")}</p>
         {open && (
           <>
+            {/* Logos: the library and Harekar's default logo */}
+            <Group title={t("logos.title")} hint={t("logos.hint")}>
+              <LogoLibrary
+                logos={logos}
+                onLogosChange={setLogos}
+                harekarLogoId={cfg.harekarLogoId}
+                onPickHarekar={(id) => set("harekarLogoId", id)}
+              />
+            </Group>
+
+            {/* Look: colours, font, text size — every report PDF */}
+            <Group title={t("look.title")} hint={t("look.hint")}>
+              <ReportLookEditor value={cfg.style} onChange={(style) => set("style", style)} />
+            </Group>
+
             {/* Cover photo */}
             <Group title={t("photo.title")}>
               <div className="flex flex-wrap items-center gap-3">

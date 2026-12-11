@@ -163,7 +163,8 @@ const styles = StyleSheet.create({
     borderBottomColor: INK,
     paddingVertical: 3,
   },
-  headText: { fontSize: 11.5, fontWeight: "bold", textAlign: "center" },
+  // #000001, not INK: looks the same, but lets Report settings colour heading text on its own (`report-look.ts`).
+  headText: { fontSize: 11.5, fontWeight: "bold", textAlign: "center", color: "#000001" },
   row: { flexDirection: "row", borderBottomWidth: 0.75, borderBottomColor: INK },
   labelCell: {
     width: 38,

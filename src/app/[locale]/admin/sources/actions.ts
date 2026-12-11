@@ -1,5 +1,6 @@
 "use server";
 
+import { storableRich } from "@/lib/rich-text";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import type { Prisma } from "@prisma/client";
@@ -483,21 +484,19 @@ function readSourceUrl(value: string | undefined, index: number): string | null 
  * browser in production — "this day already has a report" has to arrive as
  * data to be shown as anything more specific than "Save failed".
  */
-export type SaveReportResult = { status: "saved" } | { status: "exists" };
+export type SaveReportResult = { status: "saved" } | { status: "missing" };
 
 /**
  * Persists a report the admin has reviewed and approved.
  *
- * A day has one report, so saving onto a date that already has one replaces
- * it. That only happens when the console sends `replaceExisting=1`, which it
- * does after the operator has confirmed the replacement. Without it, an
- * existing report is left alone and `exists` comes back: that covers a second
- * operator saving the same day between this one loading the page and saving.
+ * A day may have any number of reports: a save without `reportId` adds a new
+ * one. `reportId` (the console's "Edit") saves over that report only; if it
+ * was deleted in the meantime, `missing` comes back and nothing is written.
  */
 export async function saveReport(formData: FormData): Promise<SaveReportResult> {
   const operatorId = await assertReportsAccess();
   const meta = readMeta(formData);
-  const replaceExisting = formData.get("replaceExisting") === "1";
+  const editingId = String(formData.get("reportId") ?? "").trim() || null;
 
   const titles = formData.getAll("finalTitle").map(String);
   const bodies = formData.getAll("finalBody").map(String);
@@ -593,20 +592,23 @@ export async function saveReport(formData: FormData): Promise<SaveReportResult> 
 
   // Only the governorate matrix is stored in `content` now; the items are the
   // report's `ReportEvent` rows, written below.
-  const content = { governorates: readGovernorateMatrix(formData) };
+  // Plus the review editor's formatted copies (bold, italic…), kept only for
+  // the editor; `storableRich` drops any that no longer match the plain text.
+  const bodyHtmls = formData.getAll("finalBodyHtml").map(String);
+  const summaryHtml = storableRich(meta.executiveSummary ?? "", String(formData.get("executiveSummaryHtml") ?? ""));
+  const richBodies = items.map((item, i) => storableRich(item.body, bodyHtmls[i]));
+  const content = {
+    governorates: readGovernorateMatrix(formData),
+    ...(summaryHtml || richBodies.some(Boolean) ? { rich: { summary: summaryHtml, bodies: richBodies } } : {}),
+  };
 
-  if (!replaceExisting) {
-    const existing = await prisma.dailyReport.findUnique({
-      where: { date: meta.date },
-      select: { id: true },
-    });
-    if (existing) return { status: "exists" };
+  if (editingId) {
+    const existing = await prisma.dailyReport.findUnique({ where: { id: editingId }, select: { id: true } });
+    if (!existing) return { status: "missing" };
   }
 
   /*
-   * Upsert, not create. A confirmed save onto a day that already has a report
-   * is an analyst revising it — the alternative was two rows for one date and
-   * no rule for which one operations should read.
+   * A new report, or the one being edited (`reportId`).
    *
    * Authorship is set only on create: a corrected report is still the one that
    * analyst filed, and `updatedAt` already records that it was touched again.
@@ -617,12 +619,9 @@ export async function saveReport(formData: FormData): Promise<SaveReportResult> 
    * with half its events.
    */
   await prisma.$transaction(async (tx) => {
-    const report = await tx.dailyReport.upsert({
-      where: { date: meta.date },
-      create: { ...meta, content, createdById: operatorId },
-      update: { ...meta, content },
-      select: { id: true },
-    });
+    const report = editingId
+      ? await tx.dailyReport.update({ where: { id: editingId }, data: { ...meta, content }, select: { id: true } })
+      : await tx.dailyReport.create({ data: { ...meta, content, createdById: operatorId }, select: { id: true } });
     await tx.reportEvent.deleteMany({ where: { reportId: report.id } });
     await tx.reportEvent.createMany({
       data: items.map((item, position) => ({

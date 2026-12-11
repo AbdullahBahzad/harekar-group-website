@@ -1,4 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { listReportLogos } from "@/lib/report-logos";
 import { requireReportsAccess } from "@/lib/admin";
 import ReportConsole from "@/components/admin/ReportConsole";
 import { getRecentReports } from "@/lib/dashboard-reports";
@@ -93,6 +94,7 @@ export default async function SourcesStation({
   });
 
   // Report settings — none saved yet (or no table yet) reads as the defaults.
+  const reportLogos = await listReportLogos();
   const reportSettings = await prisma.reportSettings
     .findUnique({ where: { id: "default" }, select: { data: true, updatedAt: true } })
     .catch(() => null);
@@ -117,6 +119,8 @@ export default async function SourcesStation({
         learned={learned}
         historyEntries={historyEntries}
         sourceLinks={resolveReportSettings(reportSettings?.data).sourceLinks}
+        defaultLook={resolveReportSettings(reportSettings?.data).style}
+        reportLogos={reportLogos}
       />
       <div className="mt-6">
         <ReportClientsPanel clients={clients} />
@@ -125,6 +129,7 @@ export default async function SourcesStation({
         <ReportSettingsPanel
           initial={resolveReportSettings(reportSettings?.data)}
           photoVersion={reportSettings?.updatedAt.toISOString() ?? "default"}
+          logos={reportLogos}
         />
       </div>
       <div className="mt-6">

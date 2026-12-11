@@ -1,5 +1,9 @@
 "use client";
 
+import { LogoChoices } from "@/components/admin/ReportLogos";
+import type { ReportLogoInfo } from "@/lib/report-logos";
+import { ReportLookEditor } from "@/components/admin/ReportLookEditor";
+import { DEFAULT_REPORT_STYLE, encodeLook, sameStyle, type ReportStyle } from "@/lib/report-style";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -46,6 +50,8 @@ export default function HistoryBrowser({
   clients = [],
   ownClientName = null,
   sourceLinks,
+  defaultLook = DEFAULT_REPORT_STYLE,
+  logos: initialLogos = [],
   onEditDaily,
   onDeleteDaily,
   dailyExtras,
@@ -58,6 +64,10 @@ export default function HistoryBrowser({
   ownClientName?: string | null;
   /** Report settings: which report kinds may print source links. */
   sourceLinks: Record<PeriodKind, boolean>;
+  /** Admin: Report settings' default look, the start of "own look for this download". */
+  defaultLook?: ReportStyle;
+  /** Admin: the report logo library, for Harekar's and the client's logo on one download. */
+  logos?: ReportLogoInfo[];
   onEditDaily?: (id: string) => void;
   onDeleteDaily?: (id: string) => void;
   /** Admin: more under a Daily report card (e.g. email it). */
@@ -145,7 +155,7 @@ export default function HistoryBrowser({
   const openWeek = weeks.find((w) => w.from === week) ?? null;
   const days: string[] = [];
   if (openWeek) for (let d = openWeek.shownFrom; d <= openWeek.shownTo; d = shift(d, 1)) days.push(d);
-  const dayReports = day ? visible.filter((e) => e.madeOn === day).sort((a, b) => (a.style === b.style ? 0 : a.style === "DAILY" ? -1 : 1)) : [];
+  const dayReports = day ? visible.filter((e) => e.madeOn === day).sort((a, b) => (a.style === b.style ? b.madeAt.localeCompare(a.madeAt) : a.style === "DAILY" ? -1 : 1)) : [];
 
   const pickYear = (y: string) => {
     setPicked(true);
@@ -177,8 +187,18 @@ export default function HistoryBrowser({
   const [withLogo, setWithLogo] = useState(admin ? clients.length > 0 : Boolean(ownClientName));
   const [clientId, setClientId] = useState(clients[0]?.id ?? "");
   const [withSources, setWithSources] = useState(true);
+  // Admin: colours, font and text size for this one download, over the default.
+  const [ownLook, setOwnLook] = useState(false);
+  const [look, setLook] = useState<ReportStyle>(defaultLook);
+  // Admin: logos for this one download ("" = as usual; see `LogoChoices`).
+  const [logoLibrary, setLogoLibrary] = useState<ReportLogoInfo[]>(initialLogos);
+  const [harekarLogo, setHarekarLogo] = useState("");
+  const [clientLogo, setClientLogo] = useState("");
   const anchor = day ?? openWeek?.shownFrom ?? (month ? `${month}-01` : null);
-  const dailyOfDay = dayReports.find((e) => e.style === "DAILY") ?? null;
+  // A day may have several Daily reports: export the one picked, else the newest.
+  const dailiesOfDay = dayReports.filter((e) => e.style === "DAILY");
+  const [dailyPick, setDailyPick] = useState<string | null>(null);
+  const dailyOfDay = dailiesOfDay.find((e) => e.id === dailyPick) ?? dailiesOfDay[0] ?? null;
   const period = kind === "DAY" ? null : kind === "CUSTOM" ? periodFor("CUSTOM", from, to) : anchor ? periodFor(kind, anchor) : null;
   const linksAllowed = kind === "DAY" || kind === "CUSTOM" ? (kind === "DAY" ? true : sourceLinks.CUSTOM) : sourceLinks[kind];
   const sourcesOn = withSources && linksAllowed;
@@ -189,6 +209,9 @@ export default function HistoryBrowser({
     if (admin && withLogo && clientId) q.set("client", clientId);
     if (!admin && !withLogo) q.set("logo", "0");
     if (inline) q.set("inline", "1");
+    if (admin && ownLook && !sameStyle(look, defaultLook)) q.set("look", encodeLook(look));
+    if (admin && harekarLogo) q.set("hlogo", harekarLogo);
+    if (admin && clientLogo) q.set("clogo", clientLogo);
     if (kind === "DAY") {
       if (!dailyOfDay) return null;
       return `/api/${admin ? "admin" : "portal"}/reports/${dailyOfDay.id}/pdf?${q}`;
@@ -339,7 +362,10 @@ export default function HistoryBrowser({
                         {e.dateByHand && <span className="text-status-critical font-normal"> ({t("changedByHand")})</span>}
                       </dd>
                       <dt className="text-bone/55">{t("madeOn")}</dt>
-                      <dd className="text-bone">{fmt.short(e.madeOn)}</dd>
+                      <dd className="text-bone">
+                        {fmt.short(e.madeOn)}
+                        {e.madeAt && <span className="text-bone/60"> · {e.madeAt}</span>}
+                      </dd>
                     </dl>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {e.style === "DAILY" ? (
@@ -473,6 +499,18 @@ export default function HistoryBrowser({
             )}
           </div>
           {kind === "DAY" && !dailyOfDay && <p className="text-status-critical mt-1 text-[11px]">{t("export.noDaily")}</p>}
+          {kind === "DAY" && dailiesOfDay.length > 1 && (
+            <label className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="text-bone/60">{t("export.whichDaily")}</span>
+              <select value={dailyOfDay?.id ?? ""} onChange={(e) => setDailyPick(e.target.value)} className={control}>
+                {dailiesOfDay.map((e) => (
+                  <option key={e.id} value={e.id}>
+                    {fmt.full(e.reportDate)} · {e.madeAt} · {t("items", { count: e.itemCount })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {kind === "CUSTOM" && !period && <p className="text-status-critical mt-1 text-[11px]">{t("export.badDates")}</p>}
         </div>
 
@@ -507,6 +545,7 @@ export default function HistoryBrowser({
               <div className="border-bone/16 flex items-center gap-2 rounded-md border bg-white px-2.5 py-1.5 text-xs">
                 <Toggle on={sourcesOn} onChange={setWithSources} label={t("export.withSources")} disabled={!linksAllowed} />
               </div>
+              {admin && <OwnLookToggle on={ownLook} onChange={setOwnLook} />}
             </div>
             {!linksAllowed && <p className="text-bone/50 mt-1 text-[10px]">{t("export.noLinksHere")}</p>}
           </div>
@@ -535,11 +574,40 @@ export default function HistoryBrowser({
           </div>
         </div>
 
+        {admin && (
+          <div className="border-bone/14 rounded-md border bg-white p-3">
+            <LogoChoices
+              logos={logoLibrary}
+              onLogosChange={setLogoLibrary}
+              harekar={harekarLogo}
+              client={clientLogo}
+              onHarekar={setHarekarLogo}
+              onClient={setClientLogo}
+            />
+          </div>
+        )}
+
+        {admin && ownLook && (
+          <div className="border-gold/40 rounded-md border border-dashed bg-[#fffdf6] p-3">
+            <ReportLookEditor value={look} onChange={setLook} />
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="bg-status-critical/8 text-status-critical rounded-md px-2.5 py-1.5 text-[11px] font-semibold">{t("export.dailyOnlyNote")}</p>
           <p className="text-bone/45 text-[11px]">{t("export.same")}</p>
         </div>
       </section>
+    </div>
+  );
+}
+
+/** Admin only (admin messages): turns on "own look for this download". */
+function OwnLookToggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  const t = useTranslations("admin.reports.look");
+  return (
+    <div className="border-bone/16 flex items-center gap-2 rounded-md border bg-white px-2.5 py-1.5 text-xs" title={t("ownLookHint")}>
+      <Toggle on={on} onChange={onChange} label={t("ownLook")} />
     </div>
   );
 }

@@ -16,7 +16,7 @@ export async function getRecentReports(take: number) {
   return orPreview<ConsoleReport[]>(
     async () => {
       const rows = await prisma.dailyReport.findMany({
-        orderBy: { date: "desc" },
+        orderBy: [{ date: "desc" }, { createdAt: "desc" }],
         include: {
           createdBy: { select: { name: true, email: true } },
           ...REPORT_WITH_EVENTS,
