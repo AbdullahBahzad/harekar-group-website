@@ -989,6 +989,18 @@ model ReportLogo {
   createdAt DateTime @default(now())
 }
 
+/// The acronym list printed in every report (client brief, 22 Dec 2026:
+/// edited on the website, no duplicates). `key` is the term in lower case, so
+/// "MSR" and "msr" count as the same acronym.
+model ReportAcronym {
+  id         String   @id @default(cuid())
+  term       String
+  key        String   @unique
+  definition String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
 /// What the auto-filing learned from analysts' corrections (src/lib/learn.ts):
 /// headline words that point to an event type, and places pinned by hand.
 model LearnedTerm {

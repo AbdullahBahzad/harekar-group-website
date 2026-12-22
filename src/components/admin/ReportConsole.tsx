@@ -13,6 +13,8 @@ import CleanStoriesButton from "@/components/admin/CleanStoriesButton";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { DEFAULT_REPORT_STYLE, type ReportStyle } from "@/lib/report-style";
 import { richOrPlain } from "@/lib/rich-text";
+import { reportToday } from "@/lib/report-day";
+import { publishWarnings, type PublishWarning } from "@/lib/report-checks";
 import { loadConsoleReport } from "@/app/[locale]/admin/sources/history-actions";
 import type { HistoryEntry } from "@/lib/history-index";
 import type { PeriodKind } from "@/lib/report-periods";
@@ -74,9 +76,13 @@ const EMPTY_WATCHLIST: NewsWatchlistSettings = {
   searchArticles: false,
 };
 
+/** Today in Baghdad — a report may not be dated later than this. */
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return reportToday();
 }
+
+/** The political-situation choices (brief, 22 Dec 2026); anything else is "Other…". */
+const POLITICAL_OPTIONS = ["Stable", "Acceptable", "Tense", "Unstable"] as const;
 
 function newRow(region: Region = "KURDISTAN"): SourceRow {
   return { key: crypto.randomUUID(), url: "", notes: "", region };
@@ -94,6 +100,7 @@ const NO_LEARNED: LearnedTerm[] = [];
 const DEFAULT_LINKS: Record<PeriodKind, boolean> = { WEEKLY: false, MONTHLY: true, YEARLY: true, CUSTOM: true };
 
 export default function ReportConsole({
+  reports = [],
   canGenerate,
   sources: reportSources,
   // A page loaded before the deploy that added keyword fetching renders this
@@ -452,6 +459,11 @@ export default function ReportConsole({
     if (!draftItems || draftItems.length === 0) return;
     setErrorKey(null);
 
+    if (date > today()) {
+      setErrorKey("reports.futureDate");
+      return;
+    }
+
     // Every event is filed under one of the report's five sections.
     if (draftItems.some((item) => !item.category)) {
       setErrorKey("reports.categoryRequired");
@@ -514,6 +526,10 @@ export default function ReportConsole({
     startTransition(async () => {
       try {
         const result = await saveReport(formData);
+        if (result.status === "futureDate") {
+          setErrorKey("reports.futureDate");
+          return;
+        }
         if (result.status === "missing") {
           // The report being edited was deleted meanwhile; nothing was written.
           setErrorKey("reports.editMissing");
@@ -937,6 +953,7 @@ export default function ReportConsole({
                     <input
                       type="date"
                       value={date}
+                      max={today()}
                       onChange={(e) => setDate(e.target.value)}
                       className="border-bone/16 bg-white text-bone focus:border-gold w-full border px-3 py-2 text-sm outline-none transition-colors"
                     />
@@ -980,18 +997,10 @@ export default function ReportConsole({
                     </select>
                   </Field>
                   <Field label={t("reports.politicalKurdistan")}>
-                    <input
-                      value={politicalKurdistan}
-                      onChange={(e) => setPoliticalKurdistan(e.target.value)}
-                      className="border-bone/16 bg-white text-bone focus:border-gold w-full border px-3 py-2 text-sm outline-none transition-colors"
-                    />
+                    <PoliticalSelect value={politicalKurdistan} onChange={setPoliticalKurdistan} />
                   </Field>
                   <Field label={t("reports.politicalIraq")}>
-                    <input
-                      value={politicalIraq}
-                      onChange={(e) => setPoliticalIraq(e.target.value)}
-                      className="border-bone/16 bg-white text-bone focus:border-gold w-full border px-3 py-2 text-sm outline-none transition-colors"
-                    />
+                    <PoliticalSelect value={politicalIraq} onChange={setPoliticalIraq} />
                   </Field>
                 </div>
 
@@ -1067,7 +1076,7 @@ export default function ReportConsole({
                                     >
                                       {RISK_TRENDS.map((trend) => (
                                         <option key={trend} value={trend}>
-                                          {t(`reports.trend.${trend}`)}
+                                          {{ RISING: "↑", STABLE: "→", EASING: "↓" }[trend]} {t(`reports.trend.${trend}`)}
                                         </option>
                                       ))}
                                     </select>
@@ -1102,6 +1111,9 @@ export default function ReportConsole({
                       className="border-bone/14 space-y-2 border p-3"
                     >
                       <div className="flex items-center gap-2">
+                        <span className="text-bone/45 text-[11px] font-medium tabular-nums">
+                          {t("reports.checks.storyNumber", { n: i + 1 })}
+                        </span>
                         {/* `min-h-11` rather than `py-1`: this is an
                             interactive control, so it carries the same 44px
                             touch target as every other one in the console. */}
@@ -1168,6 +1180,17 @@ export default function ReportConsole({
                 >
                   {t("reports.addManualItem")}
                 </button>
+
+                <PublishChecks
+                  warnings={publishWarnings({
+                    weather,
+                    summary: executiveSummary,
+                    items: draftItems,
+                    date,
+                    recent: reports,
+                    editingId,
+                  })}
+                />
 
                 <div className="border-bone/16 flex gap-2 border-t pt-4">
                   <button
@@ -1441,5 +1464,80 @@ function Field({
       </span>
       {children}
     </label>
+  );
+}
+
+/**
+ * Political situation: the four usual words, or "Other…" to type one. A saved
+ * report with another word opens on "Other…" with that word kept.
+ */
+function PoliticalSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useTranslations("admin.reports.political");
+  const known = (POLITICAL_OPTIONS as readonly string[]).find((o) => o.toLowerCase() === value.trim().toLowerCase());
+  const [other, setOther] = useState(!known && value.trim() !== "");
+  const isOther = other || (!known && value.trim() !== "");
+  return (
+    <div className="space-y-1.5">
+      <select
+        value={isOther ? "__other" : (known ?? "")}
+        onChange={(e) => {
+          if (e.target.value === "__other") {
+            setOther(true);
+            onChange("");
+          } else {
+            setOther(false);
+            onChange(e.target.value);
+          }
+        }}
+        className="border-bone/16 bg-white text-bone focus:border-gold w-full cursor-pointer border px-3 py-2 text-xs outline-none"
+      >
+        <option value="">{t("choose")}</option>
+        {POLITICAL_OPTIONS.map((option) => (
+          <option key={option} value={option}>
+            {t(option)}
+          </option>
+        ))}
+        <option value="__other">{t("other")}</option>
+      </select>
+      {isOther && (
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={t("otherPlaceholder")}
+          autoFocus
+          className="border-bone/16 bg-white text-bone focus:border-gold w-full border px-3 py-2 text-sm outline-none transition-colors"
+        />
+      )}
+    </div>
+  );
+}
+
+/** The "Before you publish" list: warnings only, saving stays allowed. */
+function PublishChecks({ warnings }: { warnings: PublishWarning[] }) {
+  const t = useTranslations("admin.reports.checks");
+  if (warnings.length === 0) {
+    return (
+      <p className="border-status-clear/40 bg-status-clear/10 text-status-clear border px-3 py-2 text-xs">
+        {t("allClear")}
+      </p>
+    );
+  }
+  return (
+    <div className="border-status-elevated/40 bg-status-elevated/10 space-y-1 border px-3 py-2.5" role="status">
+      <p className="text-status-elevated text-xs font-semibold">{t("title")}</p>
+      <ul className="text-bone/80 list-disc space-y-0.5 ps-5 text-xs">
+        {warnings.map((w, i) => (
+          <li key={i}>
+            {w.kind === "noWeather" && t("noWeather")}
+            {w.kind === "noSummary" && t("noSummary")}
+            {w.kind === "noLocation" && t("noLocation", { n: w.story })}
+            {w.kind === "noSource" && t("noSource", { n: w.story })}
+            {w.kind === "duplicate" && t("duplicate", { n: w.story, other: w.other })}
+            {w.kind === "filedBefore" && t("filedBefore", { n: w.story, date: w.date })}
+          </li>
+        ))}
+      </ul>
+      <p className="text-bone/50 text-[11px]">{t("stillSave")}</p>
+    </div>
   );
 }

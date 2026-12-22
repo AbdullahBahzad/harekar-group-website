@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import { publishedReportsWhere } from "@/lib/report-day";
 import { prisma } from "@/lib/prisma";
 import { governorateAt } from "@/lib/governorates";
 import type { GovernorateKey, ThreatLevel } from "@/lib/report-shape";
@@ -198,7 +199,7 @@ export async function answerLocally(question: string, locale: string): Promise<L
   /* Threat questions: the latest report's ratings, and the matrix rows for
      any governorate asked about. */
   if (p.intent === "threat") {
-    const latest = await prisma.dailyReport.findFirst({ orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
+    const latest = await prisma.dailyReport.findFirst({ where: publishedReportsWhere(), orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
     if (latest) {
       lines.push(
         t("threatLatest", {
@@ -228,6 +229,7 @@ export async function answerLocally(question: string, locale: string): Promise<L
   /* Summary questions: the last few briefs, newest first. */
   if (p.intent === "summary") {
     const briefs = await prisma.dailyReport.findMany({
+      where: publishedReportsWhere(),
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       take: p.briefCount,
       include: { events: { orderBy: { position: "asc" }, take: 3, select: { title: true } } },

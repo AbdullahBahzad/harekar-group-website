@@ -53,6 +53,8 @@ export default function EventEditor({
   const v = useTranslations("reportVocab");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  /** What the last "Auto-fill from text" did, shown for a few seconds. */
+  const [autoFillNote, setAutoFillNote] = useState<string | null>(null);
 
   const places = placesOf(item);
   const manual = item.manual ?? [];
@@ -177,18 +179,43 @@ export default function EventEditor({
         <button
           type="button"
           onClick={() => {
+            if (!item.title.trim() && !item.body.trim()) {
+              setAutoFillNote(t("filing.autoFillEmpty"));
+              return;
+            }
             // Refile from the words; what this sets is automatic again.
             const { region, ...filing } = autoFile(item.title, item.body);
+            // Say what changed — before, a click that found the same answers
+            // looked like a button that did nothing (brief, 22 Dec 2026).
+            const changed: string[] = [];
+            if (filing.category !== item.category) changed.push(v("newsFilters.category"));
+            if (filing.classification !== (item.classification ?? null)) changed.push(v("newsFilters.eventType"));
+            if (filing.severity !== (item.severity ?? null)) changed.push(t("filing.severity"));
+            const placeKey = (list: EventPlace[]) => list.map((p) => `${p.governorate}|${p.area}|${p.latitude}|${p.longitude}`).join(";");
+            if (placeKey(filing.places ?? []) !== placeKey(places) || filing.area !== (item.area ?? null)) changed.push(t("filing.places"));
+            if (region && region !== item.region) changed.push(v("newsFilters.scope"));
+            if ((filing.shortSummary ?? null) !== (item.shortSummary ?? null)) changed.push(t("filing.shortSummary"));
             onChange({
               ...filing,
               ...(region ? { region } : {}),
               manual: manual.filter((f) => !["category", "classification", "severity", "governorate", "area", "latitude", "longitude", "region"].includes(f)),
             });
+            setAutoFillNote(
+              changed.length > 0
+                ? t("filing.autoFillChanged", { fields: changed.join(", ") })
+                : t("filing.autoFillSame"),
+            );
+            setTimeout(() => setAutoFillNote(null), 6000);
           }}
           className="border-gold/40 text-gold-deep hover:bg-gold hover:text-ink min-h-9 cursor-pointer rounded-md border px-3 text-[11px] transition-colors"
         >
           {t("filing.autoFill")}
         </button>
+        {autoFillNote && (
+          <span role="status" className="text-bone/70 text-[11px]">
+            {autoFillNote}
+          </span>
+        )}
       </div>
 
       {open && (

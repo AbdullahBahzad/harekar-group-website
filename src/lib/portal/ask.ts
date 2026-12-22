@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { publishedReportsWhere } from "@/lib/report-day";
 import { prisma } from "@/lib/prisma";
 import { answerLocally, type AskCitation } from "@/lib/portal/ask-local";
 
@@ -48,6 +49,7 @@ async function buildContext(): Promise<string> {
       },
     }),
     prisma.dailyReport.findMany({
+      where: publishedReportsWhere(),
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
       take: CONTEXT_BRIEFS,
       select: {

@@ -1,14 +1,10 @@
 /**
- * The acronym glossary printed on every Daily Security Report's cover page.
+ * The acronym glossary printed in the reports.
  *
- * This is fixed reference material — the vocabulary of a security bulletin
- * covering Iraq and Kurdistan — not something that changes report to report,
- * so it lives here as static data rather than a database table an operator
- * could accidentally edit or delete mid-report.
- *
- * Laid out as three columns to match the printed template. The split is by
- * position (26/23/21 entries) rather than by any grouping, same as the
- * original.
+ * Since the client brief of 22 Dec 2026 the list is edited on the website
+ * (`ReportAcronym`, see `lib/acronyms-db.ts`); the migration that made that
+ * table started it from this list, which stays as the fallback when the
+ * database cannot be read. Client-safe.
  */
 
 export type Acronym = { term: string; definition: string };
@@ -89,3 +85,34 @@ export const ACRONYM_COLUMNS: readonly Acronym[][] = [
     { term: "VCP", definition: "Vehicle Checkpoint" },
   ],
 ];
+
+/** The built-in list, one entry per acronym. */
+export const DEFAULT_ACRONYMS: readonly Acronym[] = ACRONYM_COLUMNS.flat();
+
+/** A–Z by acronym, ignoring case. */
+export function sortAcronyms<T extends Acronym>(list: readonly T[]): T[] {
+  return [...list].sort((a, b) => a.term.localeCompare(b.term, "en", { sensitivity: "base" }));
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Only the acronyms that appear in the given text: as a whole word, written
+ * the same way, a plural "s" allowed ("IED", "IEDs" — not "SIEDE").
+ */
+export function acronymsUsedIn(list: readonly Acronym[], texts: readonly string[]): Acronym[] {
+  const text = texts.join("\n");
+  return list.filter((entry) =>
+    new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(entry.term)}s?(?=$|[^\\p{L}\\p{N}])`, "u").test(text),
+  );
+}
+
+/** Splits a list into `count` columns, top to bottom then left to right. */
+export function acronymColumns(list: readonly Acronym[], count = 3): Acronym[][] {
+  const perColumn = Math.max(1, Math.ceil(list.length / count));
+  const columns: Acronym[][] = [];
+  for (let i = 0; i < count; i += 1) columns.push(list.slice(i * perColumn, (i + 1) * perColumn));
+  return columns.filter((column) => column.length > 0);
+}

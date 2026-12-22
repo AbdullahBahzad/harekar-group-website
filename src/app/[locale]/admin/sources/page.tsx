@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 import ReportClientsPanel from "@/components/admin/ReportClientsPanel";
 import { parseAorArea } from "@/lib/aor-area";
 import ReportSettingsPanel from "@/components/admin/ReportSettingsPanel";
+import AcronymsPanel from "@/components/admin/AcronymsPanel";
+import { listAcronymsForAdmin } from "@/lib/acronyms-db";
 import LearnedTermsPanel from "@/components/admin/LearnedTermsPanel";
 import OwnModelPanel from "@/components/admin/OwnModelPanel";
 import { MIN_STORIES, type StoryModel } from "@/lib/story-model";
@@ -131,6 +133,9 @@ export default async function SourcesStation({
           photoVersion={reportSettings?.updatedAt.toISOString() ?? "default"}
           logos={reportLogos}
         />
+      </div>
+      <div className="mt-6">
+        <AcronymsPanel initial={await listAcronymsForAdmin()} />
       </div>
       <div className="mt-6">
         <OwnModelPanel

@@ -1388,7 +1388,7 @@
       "trend": {
         "RISING": "Rising",
         "STABLE": "Stable",
-        "EASING": "Easing"
+        "EASING": "Falling"
       },
       "regionGroups": {
         "BAGHDAD": "Baghdad",
@@ -1435,7 +1435,11 @@
         "shortSummaryHint": "One or two sentences for \"Short Summaries of Major Events in Kurdistan\". Left blank, the first two sentences are used.",
         "severity": "Severity",
         "autoFill": "Auto-fill from text",
-        "autoFillHint": "Filled automatically from the story — check before saving."
+        "autoFillHint": "Filled automatically from the story — check before saving.",
+        "places": "Place",
+        "autoFillEmpty": "Write the headline or the text first.",
+        "autoFillChanged": "Updated: {fields}.",
+        "autoFillSame": "Checked: the text gives the same details, nothing changed."
       },
       "downloadWithSources": "PDF with sources",
       "downloadWithoutSources": "PDF without sources",
@@ -1574,8 +1578,8 @@
         "contacts": {
           "title": "Emergency numbers and contacts",
           "hint": "One line each; a line with an @ becomes an email link.",
-          "emergency": "Harekar emergency line (covers, Short Summaries)",
-          "emails": "Emails on the cover",
+          "emergency": "Harekar emergency line (Daily cover strip, covers, Short Summaries)",
+          "emails": "Emails on the cover (the first is also on the Daily cover strip)",
           "officeTitle": "Office title",
           "officeLines": "Office lines",
           "remove": "Remove",
@@ -1608,6 +1612,13 @@
         "logos": {
           "title": "Logos",
           "hint": "Choose Harekar's logo for every report, and keep a library of logos to use on single downloads."
+        },
+        "acronyms": {
+          "title": "Acronyms",
+          "hint": "The list itself is edited in the Acronyms panel below.",
+          "print": "What to print",
+          "all": "All acronyms",
+          "used": "Only the ones used in the report's stories"
         }
       },
       "export": {
@@ -1699,6 +1710,53 @@
           "logoSize": "The logo must be 2 MB or smaller.",
           "logoName": "Give the logo a name.",
           "failed": "Could not save the logo. Try again."
+        }
+      },
+      "futureDate": "A report cannot be dated after today. Pick today or an earlier day.",
+      "political": {
+        "choose": "Choose…",
+        "Stable": "Stable",
+        "Acceptable": "Acceptable",
+        "Tense": "Tense",
+        "Unstable": "Unstable",
+        "other": "Other…",
+        "otherPlaceholder": "Type the situation"
+      },
+      "checks": {
+        "storyNumber": "Story {n}",
+        "title": "Before you publish",
+        "allClear": "Before you publish: nothing to check.",
+        "noWeather": "Weather is empty.",
+        "noSummary": "There is no executive summary.",
+        "noLocation": "Story {n} has no location.",
+        "noSource": "Story {n} has no source link.",
+        "duplicate": "Story {n} may be the same as story {other}.",
+        "filedBefore": "Story {n} may already be in the report of {date}.",
+        "stillSave": "These are warnings only. You can still save."
+      },
+      "acronyms": {
+        "title": "Acronyms ({count})",
+        "show": "Open",
+        "hide": "Close",
+        "intro": "The acronym list printed in every report, A–Z. Changes are saved at once and apply to every PDF downloaded from then on.",
+        "term": "Acronym",
+        "definition": "Meaning",
+        "add": "+ Add acronym",
+        "save": "Save change",
+        "cancel": "Cancel",
+        "search": "Search acronyms…",
+        "empty": "The list is empty. Reports print no acronyms.",
+        "noMatch": "No acronym matches.",
+        "edit": "Edit",
+        "delete": "Delete",
+        "deleteConfirm": "Delete {term} from the list?",
+        "added": "{term} added.",
+        "changed": "{term} saved.",
+        "duplicate": "{term} already exists.",
+        "errors": {
+          "empty": "Fill in both the acronym and its meaning.",
+          "missing": "This acronym was deleted meanwhile.",
+          "failed": "Could not save. Try again."
         }
       }
     },

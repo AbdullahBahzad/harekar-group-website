@@ -3,6 +3,8 @@ import { renderReportWithLook } from "./report-look";
 import type { ReportStyle } from "@/lib/report-style";
 import { prisma } from "@/lib/prisma";
 import { parseAorArea } from "@/lib/aor-area";
+import { loadAcronyms } from "@/lib/acronyms-db";
+import { acronymsUsedIn } from "@/lib/pdf/acronyms";
 import { loadReportSettings } from "@/lib/report-settings-store";
 import { eventToItem, REPORT_WITH_EVENTS, reportContentOf } from "@/lib/report-load";
 import { GOVERNORATES, THREAT_LEVELS, type GovernorateKey, type GovernorateRiskEntry, type ThreatLevel } from "@/lib/report-shape";
@@ -112,7 +114,7 @@ export async function renderPeriodReportPdf(
 ): Promise<{ filename: string; pdf: Buffer }> {
   const range = { gte: new Date(`${period.from}T00:00:00Z`), lte: new Date(`${period.to}T00:00:00Z`) };
   const before = previousPeriod(period);
-  const [rows, previousRows, latest, client, assets, settings, clientLogo] = await Promise.all([
+  const [rows, previousRows, latest, client, assets, settings, clientLogo, allAcronyms] = await Promise.all([
     prisma.reportEvent.findMany({ where: { occurredOn: range }, orderBy: [{ occurredOn: "asc" }, { position: "asc" }] }),
     prisma.reportEvent.findMany({
       where: { occurredOn: { gte: new Date(`${before.from}T00:00:00Z`), lte: new Date(`${before.to}T00:00:00Z`) } },
@@ -123,6 +125,7 @@ export async function renderPeriodReportPdf(
     readReportAssets(logos.harekar),
     loadReportSettings(),
     clientLogoOverride(logos.client),
+    loadAcronyms(),
   ]);
 
   const governorates: GovernorateRiskEntry[] = latest ? (reportContentOf(latest).governorates ?? []) : [];
@@ -164,6 +167,10 @@ export async function renderPeriodReportPdf(
       settings,
       ...assets,
       clientLogo,
+      acronyms:
+        settings.acronymsPrint === "used"
+          ? acronymsUsedIn(allAcronyms, events.flatMap((e) => [e.item.title, e.item.body, e.item.classification ?? ""]))
+          : allAcronyms,
     }),
     "period",
     look ?? settings.style,

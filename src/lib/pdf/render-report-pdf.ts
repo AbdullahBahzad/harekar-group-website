@@ -4,6 +4,7 @@ import { Font } from "@react-pdf/renderer";
 import { renderReportWithLook } from "./report-look";
 import type { ReportStyle } from "@/lib/report-style";
 import { ReportDocument, type ReportPdfItem } from "./report-document";
+import { acronymsForReport } from "@/lib/acronyms-db";
 import { loadCoverPhoto, loadReportSettings } from "@/lib/report-settings-store";
 import { harekarLogoFor } from "@/lib/report-logos";
 import type { GovernorateRiskEntry, ThreatLevel } from "@/lib/report-shape";
@@ -114,11 +115,20 @@ function formatCoverDate(date: Date): string {
  * the one this download asked for (`hlogo`), else Report settings' default,
  * else the original (`lib/report-logos.ts`).
  */
-export async function readReportAssets(harekarLogo?: string | null): Promise<{ logo: Buffer; coverPhoto: Buffer }> {
+export async function readReportAssets(
+  harekarLogo?: string | null,
+): Promise<{ logo: Buffer; coverPhoto: Buffer; emergency: string; emergencyEmail: string }> {
   // The photo uploaded in Report settings, otherwise the template's own.
   const [settings, uploaded] = await Promise.all([loadReportSettings(), loadCoverPhoto()]);
   const logo = await harekarLogoFor(harekarLogo, settings.harekarLogoId);
-  return { logo, coverPhoto: uploaded?.data ?? (await readFile(COVER_PHOTO_PATH)) };
+  return {
+    logo,
+    coverPhoto: uploaded?.data ?? (await readFile(COVER_PHOTO_PATH)),
+    // The Daily cover's emergency strip: Report settings' number line and
+    // its first email (brief, 22 Dec 2026: "numbers and email editable").
+    emergency: settings.contacts.emergency,
+    emergencyEmail: settings.contacts.emails.split("\n").map((line) => line.trim()).find(Boolean) ?? "",
+  };
 }
 
 export { formatCoverDate };
@@ -126,7 +136,10 @@ export { formatCoverDate };
 export async function renderReportPdf(
   report: RenderReportPdfInput,
 ): Promise<Buffer> {
-  const { logo, coverPhoto } = await readReportAssets(report.harekarLogo);
+  const [{ logo, coverPhoto, emergency, emergencyEmail }, acronyms] = await Promise.all([
+    readReportAssets(report.harekarLogo),
+    acronymsForReport(report.items, [report.executiveSummary ?? ""]),
+  ]);
 
   return renderReportWithLook(
     ReportDocument({
@@ -144,6 +157,9 @@ export async function renderReportPdf(
       logo,
       coverPhoto,
       clientLogo: report.clientLogo ?? null,
+      emergency,
+      emergencyEmail,
+      acronyms,
     }),
     "daily",
     report.look,

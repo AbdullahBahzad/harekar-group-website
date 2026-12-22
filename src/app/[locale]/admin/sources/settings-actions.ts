@@ -131,3 +131,48 @@ export async function deleteReportLogo(id: string): Promise<void> {
   await prisma.reportLogo.deleteMany({ where: { id } });
   revalidatePath("/[locale]/admin/sources", "page");
 }
+
+export type AcronymResult =
+  | { status: "ok"; acronym: { id: string; term: string; definition: string } }
+  | { status: "error"; reason: "empty" | "duplicate" | "missing" | "failed"; existing?: string };
+
+function cleanAcronym(formData: FormData) {
+  return {
+    term: String(formData.get("term") ?? "").replace(/\s+/g, " ").trim().slice(0, 24),
+    definition: String(formData.get("definition") ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
+  };
+}
+
+/**
+ * Adds an acronym (`term`, `definition`), or changes one when `id` is given.
+ * Duplicates are refused whatever their case: "MSR already exists".
+ */
+export async function saveAcronym(formData: FormData): Promise<AcronymResult> {
+  await assertReportsAccess();
+  const id = String(formData.get("id") ?? "").trim() || null;
+  const { term, definition } = cleanAcronym(formData);
+  if (!term || !definition) return { status: "error", reason: "empty" };
+  const key = term.toLowerCase();
+  const clash = await prisma.reportAcronym.findUnique({ where: { key }, select: { id: true, term: true } });
+  if (clash && clash.id !== id) return { status: "error", reason: "duplicate", existing: clash.term };
+  try {
+    const select = { id: true, term: true, definition: true } as const;
+    const acronym = id
+      ? await prisma.reportAcronym.update({ where: { id }, data: { term, key, definition }, select })
+      : await prisma.reportAcronym.create({ data: { term, key, definition }, select });
+    revalidatePath("/[locale]/admin/sources", "page");
+    return { status: "ok", acronym };
+  } catch (error) {
+    if ((error as { code?: string }).code === "P2025") return { status: "error", reason: "missing" };
+    if ((error as { code?: string }).code === "P2002") return { status: "error", reason: "duplicate", existing: term };
+    console.error("Failed to save acronym", error);
+    return { status: "error", reason: "failed" };
+  }
+}
+
+/** Takes an acronym off the list. */
+export async function deleteAcronym(id: string): Promise<void> {
+  await assertReportsAccess();
+  await prisma.reportAcronym.deleteMany({ where: { id } });
+  revalidatePath("/[locale]/admin/sources", "page");
+}

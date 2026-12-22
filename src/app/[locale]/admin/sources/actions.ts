@@ -31,6 +31,7 @@ import {
 } from "@/lib/report-shape";
 import { inIraq } from "@/lib/report-geo";
 import { cleanKeywords, matchKeywords } from "@/lib/keyword-match";
+import { isFutureReportDay } from "@/lib/report-day";
 import { autoFile } from "@/lib/auto-file";
 import { cleanEvent, repeatedLines } from "@/lib/clean-saved-events";
 import { applyLearned, learnFromItems } from "@/lib/learn";
@@ -484,7 +485,7 @@ function readSourceUrl(value: string | undefined, index: number): string | null 
  * browser in production — "this day already has a report" has to arrive as
  * data to be shown as anything more specific than "Save failed".
  */
-export type SaveReportResult = { status: "saved" } | { status: "missing" };
+export type SaveReportResult = { status: "saved" } | { status: "missing" } | { status: "futureDate" };
 
 /**
  * Persists a report the admin has reviewed and approved.
@@ -497,6 +498,9 @@ export async function saveReport(formData: FormData): Promise<SaveReportResult> 
   const operatorId = await assertReportsAccess();
   const meta = readMeta(formData);
   const editingId = String(formData.get("reportId") ?? "").trim() || null;
+  // A report may not be dated after today (Baghdad): it would sit on top of
+  // every list as "the latest" until its day came.
+  if (isFutureReportDay(meta.date.toISOString())) return { status: "futureDate" };
 
   const titles = formData.getAll("finalTitle").map(String);
   const bodies = formData.getAll("finalBody").map(String);

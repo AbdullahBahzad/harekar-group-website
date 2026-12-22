@@ -277,6 +277,20 @@ export default function ReportSettingsPanel({
               </div>
             </Group>
 
+            {/* Acronyms: which ones print */}
+            <Group title={t("acronyms.title")} hint={t("acronyms.hint")}>
+              <Field label={t("acronyms.print")}>
+                <select
+                  value={cfg.acronymsPrint}
+                  onChange={(e) => set("acronymsPrint", e.target.value === "used" ? "used" : "all")}
+                  className={`${input} cursor-pointer sm:max-w-sm`}
+                >
+                  <option value="all">{t("acronyms.all")}</option>
+                  <option value="used">{t("acronyms.used")}</option>
+                </select>
+              </Field>
+            </Group>
+
             {/* Contacts */}
             <Group title={t("contacts.title")} hint={t("contacts.hint")}>
               <div className="grid gap-2 sm:grid-cols-2">

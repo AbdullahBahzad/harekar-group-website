@@ -83,6 +83,8 @@ export type ReportSettings = {
   style: ReportStyle;
   /** Harekar's logo on reports: a `ReportLogo` id, or null for the original. */
   harekarLogoId: string | null;
+  /** Which acronyms a report prints: the whole list, or only those its stories use. */
+  acronymsPrint: "all" | "used";
 };
 
 const standard: SectionSetting[] = SECTION_KEYS.map((key) => ({ key, show: true }));
@@ -148,6 +150,7 @@ export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
   sourceLinks: { WEEKLY: false, MONTHLY: true, YEARLY: true, CUSTOM: true },
   style: DEFAULT_REPORT_STYLE,
   harekarLogoId: null,
+  acronymsPrint: "all",
 };
 
 const LEVELS = new Set(["LOW", "MODERATE", "HIGH", "CRITICAL"]);
@@ -238,6 +241,7 @@ export function resolveReportSettings(stored: unknown): ReportSettings {
     },
     style: resolveReportStyle(s.style),
     harekarLogoId: typeof s.harekarLogoId === "string" && s.harekarLogoId.length <= 64 && s.harekarLogoId ? s.harekarLogoId : null,
+    acronymsPrint: s.acronymsPrint === "used" ? "used" : "all",
   };
 }
 

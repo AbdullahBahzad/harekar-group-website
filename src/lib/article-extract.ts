@@ -67,14 +67,26 @@ const MIN_PARAGRAPH_LENGTH = 40;
 /** How much article text is worth keeping — Claude's context, or a bulletin body either way. */
 const MAX_LENGTH = 6000;
 
+/**
+ * Puts back the space a page's markup leaves out between two sentences:
+ * "on Sunday.Al-Dulaimi said" (a `<br>` or two `<span>`s side by side read
+ * as one word). Only after a lower-case word and before a capital, so
+ * "U.S.", "10:30" and "harekargroup.com" stay as they are.
+ */
+export function fixRunOnSentences(text: string): string {
+  return text.replace(/(\p{Ll}{2,}[.!?;:,])(?=\p{Lu})/gu, "$1 ");
+}
+
 function cleanText(raw: string): string {
-  return raw.replace(/\s+/g, " ").trim();
+  return fixRunOnSentences(raw.replace(/\s+/g, " ").trim());
 }
 
 export function extractArticleText(html: string): string {
   const $ = cheerio.load(html);
 
   $(STRUCTURAL_TAGS).remove();
+  // A line break inside a paragraph is a space between words, not nothing.
+  $("br").replaceWith(" ");
   $("[class], [id]").each((_, el) => {
     const node = $(el);
     const signature = `${node.attr("class") ?? ""} ${node.attr("id") ?? ""}`;

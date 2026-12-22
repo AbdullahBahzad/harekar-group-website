@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { publishedReportsWhere } from "@/lib/report-day";
 import type { ConsoleReport } from "@/lib/report-shape";
 import { REPORT_WITH_EVENTS, eventToItem, reportContentOf } from "@/lib/report-load";
 import type { ReportNewsItem } from "@/lib/report-shape";
@@ -35,8 +36,8 @@ function toConsoleReport(
 }
 
 function fetchOne(id: string) {
-  return prisma.dailyReport.findUnique({
-    where: { id },
+  return prisma.dailyReport.findFirst({
+    where: { id, ...publishedReportsWhere() },
     include: {
       createdBy: { select: { name: true, email: true } },
       ...REPORT_WITH_EVENTS,
@@ -47,6 +48,7 @@ function fetchOne(id: string) {
 /** The most recently filed brief — the portal's default "today" view. */
 export async function getLatestBrief(): Promise<ConsoleReport | null> {
   const report = await prisma.dailyReport.findFirst({
+    where: publishedReportsWhere(),
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: {
       createdBy: { select: { name: true, email: true } },
@@ -60,6 +62,7 @@ export async function getLatestBrief(): Promise<ConsoleReport | null> {
  * read from this one list, just render it differently. */
 export async function getRecentBriefs(take: number): Promise<ConsoleReport[]> {
   const rows = await prisma.dailyReport.findMany({
+    where: publishedReportsWhere(),
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     include: {
       createdBy: { select: { name: true, email: true } },

@@ -3,7 +3,7 @@ import { Circle, Document, Image, Link, Page, Polygon, Rect, StyleSheet, Svg, Te
 import { isRtl, rtlAlign } from "./rtl";
 import { iraqBorder } from "@/data/iraq";
 import { governorateShapes } from "@/data/iraq-governorates";
-import { ACRONYM_COLUMNS } from "./acronyms";
+import { acronymColumns, DEFAULT_ACRONYMS, sortAcronyms, type Acronym } from "./acronyms";
 import { CalloutMap, chunkForCalloutMaps } from "./callout-map";
 import { fitBounds, projector, type MappedEvent } from "./event-map";
 import { AorMap, type ReportClientInfo } from "./short-summaries-document";
@@ -65,6 +65,8 @@ export type PeriodPdfProps = {
   trends?: string[];
   /** The logo in the client's place when the download picked one (null = none); otherwise the client's own. */
   clientLogo?: Buffer | null;
+  /** The acronyms to print (A–Z), from the website's list; none drops the page. */
+  acronyms?: readonly Acronym[];
 };
 
 type Theme = {
@@ -318,6 +320,7 @@ function LevelCell({ level, width }: { level: ThreatLevel | null; width: string 
 export function PeriodReportDocument(props: PeriodPdfProps) {
   const { kind, from, to, events, client, withSources, logo, coverPhoto, settings: cfg } = props;
   const clientLogo = props.clientLogo !== undefined ? props.clientLogo : (client?.logo ?? null);
+  const acronymList = props.acronyms ?? sortAcronyms(DEFAULT_ACRONYMS);
   const assessment = kind === "CUSTOM" || kind === "YEARLY";
   const theme = assessment ? BLUE : GOLD;
   const title = PERIOD_TITLE[kind];
@@ -353,7 +356,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
   // numbered as in the originals. The AOR section needs a client, and only
   // the Weekly and Monthly reports have one.
   const order: SectionKey[] = (assessment ? cfg.sections.assessment : cfg.sections.standard)
-    .filter((sec) => sec.show && (sec.key !== "AOR" || showAor))
+    .filter((sec) => sec.show && (sec.key !== "AOR" || showAor) && (sec.key !== "ACRONYMS" || acronymList.length > 0))
     .map((sec) => sec.key);
   const titleOf = (key: SectionKey) =>
     key === "AOR" && client ? `${cfg.titles.AOR} (${client.name.toUpperCase()} / ${aorName.toUpperCase()})` : cfg.titles[key];
@@ -605,7 +608,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
             <RunHead text={runHead} />
             {bar("ACRONYMS")}
             <View style={styles.acroTable}>
-              {ACRONYM_COLUMNS.map((column, i) => (
+              {acronymColumns(acronymList, Math.min(3, acronymList.length)).map((column, i) => (
                 <View key={i} style={styles.acroCol}>
                   {column.map((entry) => (
                     <Text key={entry.term} style={styles.acroRow}>

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Document, Image, Link, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { rtlAlign } from "./rtl";
-import { ACRONYM_COLUMNS } from "./acronyms";
+import { acronymColumns, DEFAULT_ACRONYMS, sortAcronyms, type Acronym } from "./acronyms";
 import { EventMap } from "./event-map";
 import { orderReportEvents } from "@/lib/report-order";
 import { GOVERNORATE_LABEL, REPORT_REGION_HEADING } from "./report-labels";
@@ -57,6 +57,11 @@ export type ReportPdfProps = {
   coverPhoto: Buffer;
   /** A client's logo for the cover, when the download asked for one. */
   clientLogo?: Buffer | null;
+  /** The acronyms to print (A–Z), from the website's list; none hides the table. */
+  acronyms?: readonly Acronym[];
+  /** The cover's emergency strip, from Report settings. */
+  emergency?: string;
+  emergencyEmail?: string;
 };
 
 /* ---- the template's palette (from the sample PDFs) ------------------------ */
@@ -86,7 +91,7 @@ const REGION_GROUP_LABEL: Record<RegionGroup, string> = {
   KURDISTAN_REGION: "Kurdistan Region of Iraq",
 };
 
-const TREND_LABEL: Record<RiskTrend, string> = { RISING: "Rising", STABLE: "Stable", EASING: "Easing" };
+const TREND_LABEL: Record<RiskTrend, string> = { RISING: "Rising", STABLE: "Stable", EASING: "Falling" };
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -252,10 +257,18 @@ export function ReportDocument({
   logo,
   coverPhoto,
   clientLogo,
+  acronyms = sortAcronyms(DEFAULT_ACRONYMS),
+  emergency = "07504457862 – 07504580092",
+  emergencyEmail = "operations@harekargroup.com",
 }: ReportPdfProps) {
   // Sections, printed order and numbering are shared with the portal and the
   // event map — see `orderReportEvents`.
   const { sections, numbered } = orderReportEvents(items);
+  // The cover has room for 24 rows of acronyms above the emergency strip; a
+  // longer list prints smaller rather than running into it.
+  const acronymColumnsOnCover = acronymColumns(acronyms, Math.min(3, acronyms.length));
+  const acronymRows = Math.max(0, ...acronymColumnsOnCover.map((column) => column.length));
+  const acronymScale = acronymRows > 24 ? 24 / acronymRows : 1;
   const hasMap = numbered.some(({ item }) => item.governorate || item.latitude != null);
 
   const governorateByGroup = REGION_GROUPS.map((group) => ({
@@ -318,34 +331,40 @@ export function ReportDocument({
         <Image src={coverPhoto} style={styles.photo} />
 
         <View style={styles.rule} />
-        <Text style={styles.acronymTitle}>ACRONYMS</Text>
-        <View style={styles.acronymTable}>
-          {ACRONYM_COLUMNS.map((column, i) => (
-            <View
-              key={i}
-              style={[
-                styles.acronymCol,
-                { width: ["32.5%", "30.2%", "37.3%"][i] },
-                i === ACRONYM_COLUMNS.length - 1 ? { borderRightWidth: 0 } : {},
-              ]}
-            >
-              {column.map((entry, j) => (
-                <View
-                  key={entry.term + j}
-                  style={[styles.acronymRow, j === column.length - 1 ? { borderBottomWidth: 0 } : {}]}
-                >
-                  <Text style={styles.acronymTerm}>{entry.term}</Text>
-                  <Text style={styles.acronymDef}> - {entry.definition}</Text>
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
+        {acronymColumnsOnCover.length > 0 && <Text style={styles.acronymTitle}>ACRONYMS</Text>}
+        {acronymColumnsOnCover.length > 0 && (
+          <View style={styles.acronymTable}>
+            {acronymColumnsOnCover.map((column, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.acronymCol,
+                  { width: acronymColumnsOnCover.length === 3 ? ["32.5%", "30.2%", "37.3%"][i] : `${100 / acronymColumnsOnCover.length}%` },
+                  i === acronymColumnsOnCover.length - 1 ? { borderRightWidth: 0 } : {},
+                ]}
+              >
+                {column.map((entry, j) => (
+                  <View
+                    key={entry.term + j}
+                    style={[
+                      styles.acronymRow,
+                      { paddingVertical: 1.4 * acronymScale },
+                      j === column.length - 1 ? { borderBottomWidth: 0 } : {},
+                    ]}
+                  >
+                    <Text style={[styles.acronymTerm, { fontSize: 7.2 * acronymScale }]}>{entry.term}</Text>
+                    <Text style={[styles.acronymDef, { fontSize: 7.2 * acronymScale }]}> - {entry.definition}</Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
 
         <View style={styles.emergency}>
           <Text style={styles.emergencyLine}>SECURITY EMERGENCY #</Text>
-          <Text style={styles.emergencyLine}>07504457862 – 07504580092</Text>
-          <Text style={styles.emergencyEmail}>operations@harekargroup.com</Text>
+          {emergency.trim() && <Text style={styles.emergencyLine}>{emergency}</Text>}
+          {emergencyEmail && <Text style={styles.emergencyEmail}>{emergencyEmail}</Text>}
         </View>
       </Page>
 
