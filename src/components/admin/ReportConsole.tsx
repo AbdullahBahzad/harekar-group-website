@@ -249,11 +249,18 @@ export default function ReportConsole({
     });
   }
 
+  /** "Not useful" on a fetched story: the word picked joins "Words to exclude", saved for every admin. */
+  function handleBlockWord(word: string) {
+    const next = excludeKeywords.some((k) => k.toLowerCase() === word.toLowerCase()) ? excludeKeywords : [...excludeKeywords, word];
+    setExcludeKeywords(next);
+    handleSaveWatchlist(next);
+  }
+
   /** Saves keywords, sources and deep search as the shared setup. */
-  function handleSaveWatchlist() {
+  function handleSaveWatchlist(exclude: string[] = excludeKeywords) {
     const formData = new FormData();
     for (const keyword of includeKeywords) formData.append("include", keyword);
-    for (const keyword of excludeKeywords) formData.append("exclude", keyword);
+    for (const keyword of exclude) formData.append("exclude", keyword);
     for (const url of selectedSourceUrls) formData.append("source", url);
     if (searchArticles) formData.set("searchArticles", "1");
     startSaveWatchlist(async () => {
@@ -737,7 +744,7 @@ export default function ReportConsole({
                   </button>
                   <button
                     type="button"
-                    onClick={handleSaveWatchlist}
+                    onClick={() => handleSaveWatchlist()}
                     disabled={isSavingWatchlist}
                     className="border-bone/26 text-bone/70 hover:border-gold hover:text-gold-deep cursor-pointer border px-4 py-2 text-xs transition-colors disabled:opacity-40"
                   >
@@ -796,6 +803,8 @@ export default function ReportConsole({
                   onUseSelected={handleUseSelectedHeadlines}
                   pullingUrl={pullingUrl}
                   isPulling={isPullingHeadlines}
+                  blocked={excludeKeywords}
+                  onBlockWord={handleBlockWord}
                 />
               )}
             </div>

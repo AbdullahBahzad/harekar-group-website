@@ -322,5 +322,24 @@ export function isOutsideIraq(headline: string, placesInIraq: number): boolean {
   return FOREIGN_NAMES.some((name) => mentions(text, name) >= 0);
 }
 
+/** True when the text names Iraq, the Region or one of their forces (no town needed). */
+export function mentionsIraq(rawText: string): boolean {
+  const text = normalise(rawText);
+  return IRAQ_NAMES.some((name) => mentions(text, name) >= 0);
+}
+
+/** Iraq's neighbours and the region's other players, for "is this regional news". */
+const NEAR_NAMES = [
+  "iran", "iranian", "tehran", "syria", "syrian", "damascus", "turkey", "turkish", "turkiye", "türkiye", "ankara",
+  "saudi", "kuwait", "jordan", "lebanon", "hezbollah", "israel", "israeli", "gaza", "yemen", "houthi", "gulf",
+  "kurd", "kurdish", "middle east",
+];
+
+/** True when the text names Iraq's neighbours or the region (not Iraq itself). */
+export function mentionsNearIraq(rawText: string): boolean {
+  const text = normalise(rawText);
+  return NEAR_NAMES.some((name) => mentions(text, name) >= 0);
+}
+
 /** The area label of a story about somewhere outside Iraq. */
 export const OUTSIDE_IRAQ = "Outside Iraq";

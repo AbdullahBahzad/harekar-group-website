@@ -2040,7 +2040,19 @@
           "failed": "Could not save. Try again."
         }
       },
-      "storyIncomplete": "Every story needs a headline and text before saving."
+      "storyIncomplete": "Every story needs a headline and text before saving.",
+      "relevance": {
+        "hidden": "{count, plural, one {# story hidden} other {# stories hidden}}: not security news (business, phones, sport, films…).",
+        "noneHidden": "Every story here looks like security news.",
+        "showThem": "Show them",
+        "hideThem": "Hide them again",
+        "notUseful": "Not useful",
+        "blockHint": "Hide every story with this word, for all admins:",
+        "reason": {
+          "offTopic": "Not security news",
+          "noSecurity": "Not about security or Iraq"
+        }
+      }
     },
     "emailing": {
       "title": "Client emailing",

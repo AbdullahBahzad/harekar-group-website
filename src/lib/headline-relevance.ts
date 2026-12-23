@@ -1,5 +1,6 @@
 import type { Headline } from "@/lib/headlines";
 import { THREAT_LEVELS, type ThreatLevel } from "@/lib/report-shape";
+import { hits, normalise } from "@/lib/keyword-match";
 
 /**
  * Orders a source's headlines so the ones a security bulletin cares about
@@ -175,10 +176,15 @@ export function relevanceScore(title: string): number {
   return score;
 }
 
+/** The sort's score, with off-topic subjects (markets, gadgets, sport) sinking further. */
+function sortScore(title: string): number {
+  return relevanceScore(title) - 2 * countHits(normalise(title), OFF_TOPIC_WORDS);
+}
+
 /** Highest-scoring first; ties keep their original (homepage) order. */
 export function sortByRelevance(headlines: Headline[]): Headline[] {
   return headlines
-    .map((headline, index) => ({ headline, index, score: relevanceScore(headline.title) }))
+    .map((headline, index) => ({ headline, index, score: sortScore(headline.title) }))
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .map((entry) => entry.headline);
 }
@@ -210,4 +216,148 @@ export function meetsMinimumSeverity(
   minimum: ThreatLevel,
 ): boolean {
   return THREAT_LEVELS.indexOf(classifySeverity(title)) >= THREAT_LEVELS.indexOf(minimum);
+}
+
+/* ---- security-news filter ------------------------------------------------- */
+
+/*
+ * The fetch list hides stories that are not security news for Iraq and the
+ * Kurdistan Region (shares, phones, football, films…). Still keyword rules,
+ * free and instant, but as a filter rather than a sort: what it hides stays
+ * one click away ("Show hidden"), so a misjudged story is never lost.
+ *
+ * Latin words match from the start of a word ("strike" finds "strikes",
+ * not "airstrikes" — that one is listed itself); Arabic and Kurdish ones
+ * anywhere in a word, since prefixes attach to it (see `keyword-match.ts`).
+ */
+
+/** Words of a security, political or humanitarian story. */
+const SECURITY_WORDS = [
+  // violence and incidents
+  "attack", "explosion", "explosive", "ied", "bomb", "blast", "shooting", "shot", "gunfire", "gunmen", "gunman", "clash",
+  "kill", "dead", "death", "died", "wounded", "injur", "casualt", "victim", "kidnap", "abduct", "hostage", "terror",
+  "isis", "daesh", "islamic state", "pkk", "pjak", "ypg", "sdf", "militia", "militant", "insurgen", "assassin", "raid",
+  "arrest", "detain", "captur", "smuggl", "traffick", "drug", "narcotic", "drone", "uav", "missile", "rocket", "mortar",
+  "airstrike", "air strike", "strike", "shell", "bombard", "artillery", "sniper", "landmine", "mine", "ambush", "murder",
+  "crime", "criminal", "suicide", "fire", "blaze", "accident", "collapse", "crash",
+  // forces and conflict
+  "military", "army", "troops", "soldier", "armed", "security", "forces", "asayish", "peshmerga", "police", "checkpoint",
+  "border", "war", "conflict", "ceasefire", "truce", "offensive", "operation", "coalition", "nato", "weapon",
+  "threat", "warn", "alert", "escalat", "retaliat", "invasion", "occupation", "hezbollah", "houthi", "irgc", "quds force",
+  "kataib", "hashd", "pmf", "popular mobilization",
+  // unrest and justice
+  "protest", "demonstrat", "riot", "unrest", "curfew", "strike action", "sit-in", "corruption", "embezzl", "fraud",
+  "brib", "sentenc", "convict", "court", "trial", "execution", "prison", "jail", "investigat",
+  // politics
+  "government", "parliament", "cabinet", "minister", "election", "vote", "kdp", "puk", "president", "prime minister",
+  "governor", "dispute", "crisis", "tension", "sanction", "sovereignty", "diplomat", "embassy", "consulate", "envoy",
+  "nuclear", "federal", "budget", "salar", "talks", "agreement", "deal",
+  // economy, services, disasters
+  "dinar", "exchange rate", "dollar", "fuel", "gasoline", "electricity", "power outage", "blackout", "shortage",
+  "shutdown", "closure", "closed", "blockade", "pipeline", "oil", "gas field", "refinery", "flood", "earthquake",
+  "storm", "drought", "dust storm", "evacuat", "displace", "idp", "refugee", "migrant", "outbreak", "epidemic",
+  "cholera", "airport", "flight", "travel ban", "visa",
+  // Arabic
+  "هجوم", "انفجار", "تفجير", "عبوه", "ناسفه", "اغتيال", "اعتقال", "القبض", "مسلح", "اشتباك", "قتل", "مقتل", "قتيل", "اصابه",
+  "جريح", "ضحايا", "خطف", "اختطاف", "ارهاب", "داعش", "مخدرات", "تهريب", "مسيره", "صاروخ", "قصف", "غاره", "ضربه", "هاون",
+  "عسكري", "الجيش", "القوات", "الامن", "امني", "الشرطه", "البيشمركه", "الحشد", "الاسايش", "الحدود", "حدودي", "حرب",
+  "عمليه", "تحذير", "تهديد", "احتجاج", "تظاهر", "اعتصام", "فساد", "محكمه", "حكم بالسجن", "اعدام", "الحكومه", "البرلمان",
+  "مجلس النواب", "وزير", "انتخابات", "رئيس الوزراء", "محافظ", "ازمه", "توتر", "عقوبات", "السفاره", "الرواتب", "الموازنه",
+  "النفط", "الدولار", "الكهرباء", "القضاء", "النزاهه", "يحذر", "حذر", "الكتائب", "المقاومه", "الفصائل", "حريق", "فيضان", "سيول", "زلزال", "نزوح", "النازحين", "حادث", "مطار",
+  // Kurdish (Sorani)
+  "هێرش", "پەلامار", "تەقینەوە", "تەقاندنەوە", "کوشتن", "کوژرا", "بریندار", "قوربانی", "ڕفاندن", "تیرۆر", "داعش",
+  "دەستگیر", "چەکدار", "پێکدادان", "درۆن", "مووشەک", "بۆمباران", "تۆپباران", "سوپا", "هێز", "ئاسایش", "پۆلیس",
+  "پێشمەرگە", "حەشد", "سنوور", "شەڕ", "ناڕەزایی", "خۆپیشاندان", "گەندەڵی", "دادگا", "زیندان", "حکومەت", "پەرلەمان",
+  "وەزیر", "هەڵبژاردن", "سەرۆک", "پارێزگار", "قەیران", "ئاڵۆزی", "سزا", "مووچە", "بودجە", "نەوت", "دۆلار", "کارەبا",
+  "وەزارەت", "فراکسیۆن", "پارتی", "یەکێتی", "بارزانی", "تاڵەبانی", "سووتەمەنی", "غاز", "ئاگر", "لافاو", "بوومەلەرزە", "ئاوارە", "ڕووداو", "فڕۆکەخانە", "بێهۆشبەر",
+];
+
+/** Words of a story the bulletin never wants: markets, gadgets, sport, show business. */
+const OFF_TOPIC_WORDS = [
+  // companies, markets, gadgets
+  "nvidia", "apple", "iphone", "ipad", "samsung", "galaxy", "google", "android", "microsoft", "windows", "facebook", "instagram", "whatsapp", "tiktok", "youtube", "netflix", "amazon", "tesla", "elon musk", "openai",
+  "chatgpt", "spacex", "huawei", "xiaomi", "smartphone", "laptop", "gadget", "app store", "chip",
+  "semiconductor", "startup", "stock", "shares", "nasdaq", "dow jones", "s&p", "wall street", "investor", "earnings",
+  "market cap", "valuation", "ipo", "bitcoin", "crypto", "ethereum", "blockchain", "gold price",
+  // sport
+  "football", "soccer", "match", "league", "champions", "championship", "fifa", "uefa", "olympic", "medal",
+  "goal", "coach", "player", "striker", "midfielder", "tournament", "stadium", "basketball", "tennis", "formula 1",
+  "boxing", "wrestling", "real madrid", "barcelona", "messi", "ronaldo",
+  // culture, show business, lifestyle
+  "festival", "concert", "cinema", "film", "movie", "series", "drama", "actor", "actress", "singer", "song", "album",
+  "music", "celebrity", "fashion", "beauty", "recipe", "food", "restaurant", "wedding", "birthday", "diet",
+  "fitness", "horoscope", "exhibition", "museum", "book fair", "tourism", "tourist", "carnival", "gaming",
+  "playstation", "xbox", "oscar", "grammy",
+  // Arabic
+  "نفيديا", "ابل", "ايفون", "سامسونج", "جوجل", "غوغل", "مايكروسوفت", "تسلا", "ماسك", "الذكاء الاصطناعي", "هاتف",
+  "اسهم", "البورصه", "بيتكوين", "العملات المشفره", "كره القدم", "مباراه", "الدوري", "منتخب", "بطوله", "كاس", "ملعب",
+  "مدرب", "لاعب", "هدف", "ميداليه", "مهرجان", "فستيفال", "حفل", "فيلم", "مسلسل", "فنان", "فنانه", "مطرب", "اغنيه",
+  "موسيقى", "ازياء", "جمال", "وصفه", "مطعم", "سياحه", "معرض", "رياضه",
+  // Kurdish (Sorani)
+  "ئایفۆن", "سامسۆنگ", "گووگڵ", "تێسلا", "زیرەکی دەستکرد", "مۆبایل", "پشک", "بیتکۆین", "تۆپی پێ", "یاری",
+  "یاریزان", "یانە", "خول", "پاڵەوانێتی", "مەشقکەر", "گۆڵ", "مەدالیا", "فیستیڤاڵ", "ئاهەنگ", "فیلم", "زنجیرە",
+  "هونەرمەند", "گۆرانی", "مۆسیقا", "مۆدە", "جوانی", "خواردن", "چێشتخانە", "گەشتیاری", "پێشانگا", "وەرزش",
+];
+
+const countHits = (text: string, words: string[]) => words.filter((word) => hits(text, word)).length;
+
+/*
+ * Off-topic words in Arabic script must be whole words (with the usual
+ * prefixes and endings): short ones like كاس or یانە sit inside many
+ * unrelated words, and a wrong hit here hides a story.
+ */
+const PREFIX = "(?:و|ف|ب|ل|ك)?(?:ال)?";
+const SUFFIX = "(?:ه|ها|هم|ات|ين|ون|ي|يه|يك|ان|اني|هكه|هكان|هكاني|يكي)?";
+const wordPatterns = new Map<string, RegExp>();
+function hitsWord(text: string, word: string): boolean {
+  const key = normalise(word);
+  if (!key) return false;
+  if (/^[a-z0-9]/.test(key)) return hits(text, word);
+  let re = wordPatterns.get(key);
+  if (!re) {
+    re = new RegExp(`(^|[^\\p{L}\\p{N}])${PREFIX}${key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${SUFFIX}($|[^\\p{L}\\p{N}])`, "u");
+    wordPatterns.set(key, re);
+  }
+  return re.test(text);
+}
+const countWords = (text: string, words: string[]) => words.filter((word) => hitsWord(text, word)).length;
+
+/** Arabic-script letters: Arabic and Kurdish outlets here are local news. */
+const ARABIC_SCRIPT = /[\u0600-\u06FF]/;
+
+export type NewsRelevance = {
+  /** False: not security news for Iraq and the Region. */
+  relevant: boolean;
+  /** Why it was hidden, for the label on a shown-anyway story. */
+  reason?: "offTopic" | "noSecurity";
+};
+
+/**
+ * Whether a headline is security news worth listing. `placesInIraq` is how
+ * many places in Iraq the headline names (from `findPlaces`).
+ *
+ * - Off-topic words (shares, phones, sport, films…) hide a story unless it is
+ *   clearly security news in Iraq too ("Explosion at Erbil stadium" stays).
+ * - With no security word at all, an English story stays only when it is
+ *   about Iraq, the Region or a neighbour (`nearIraq`); "Swedish ice hotel
+ *   reopens" does not.
+ * - Words an admin blocked (`blocked`) always hide.
+ */
+export function newsRelevance(
+  title: string,
+  placesInIraq: number,
+  inIraq: boolean,
+  blocked: string[] = [],
+  nearIraq = false,
+): NewsRelevance {
+  const text = normalise(title);
+  if (blocked.some((word) => hits(text, word))) return { relevant: false, reason: "offTopic" };
+  const security = countHits(text, SECURITY_WORDS);
+  const offTopic = countWords(text, OFF_TOPIC_WORDS);
+  const iraq = inIraq || placesInIraq > 0;
+  if (offTopic > 0 && !(security >= 2 || (security >= 1 && iraq))) return { relevant: false, reason: "offTopic" };
+  // Only English headlines: those come from international feeds as well;
+  // an Arabic or Kurdish headline here is local news by its outlet.
+  if (security === 0 && !iraq && !nearIraq && !ARABIC_SCRIPT.test(title)) return { relevant: false, reason: "noSecurity" };
+  return { relevant: true };
 }
