@@ -1,6 +1,8 @@
 import type { Headline } from "@/lib/headlines";
 import { THREAT_LEVELS, type ThreatLevel } from "@/lib/report-shape";
 import { hits, normalise } from "@/lib/keyword-match";
+import { editedWords, ruleWordsVersion } from "@/lib/rule-words";
+import { predictField, type FieldModel } from "@/lib/story-model";
 
 /**
  * Orders a source's headlines so the ones a security bulletin cares about
@@ -178,7 +180,7 @@ export function relevanceScore(title: string): number {
 
 /** The sort's score, with off-topic subjects (markets, gadgets, sport) sinking further. */
 function sortScore(title: string): number {
-  return relevanceScore(title) - 2 * countHits(normalise(title), OFF_TOPIC_WORDS);
+  return relevanceScore(title) - 2 * countWords(normalise(title), filterLists().offTopic);
 }
 
 /** Highest-scoring first; ties keep their original (homepage) order. */
@@ -301,6 +303,28 @@ const OFF_TOPIC_WORDS = [
 
 const countHits = (text: string, words: string[]) => words.filter((word) => hits(text, word)).length;
 
+/** The two filter lists as the admin edited them (Sources → Word rules). */
+let listCache: { version: number; security: string[]; offTopic: string[] } | null = null;
+function filterLists() {
+  const version = ruleWordsVersion();
+  if (!listCache || listCache.version !== version) {
+    listCache = {
+      version,
+      security: editedWords("news:security", SECURITY_WORDS),
+      offTopic: editedWords("news:offTopic", OFF_TOPIC_WORDS),
+    };
+  }
+  return listCache;
+}
+
+/** The filter's two lists as built in, for the Word rules panel. */
+export function builtInFilterLists(): { key: string; group: "news"; value: string; words: string[] }[] {
+  return [
+    { key: "news:security", group: "news", value: "security", words: SECURITY_WORDS },
+    { key: "news:offTopic", group: "news", value: "offTopic", words: OFF_TOPIC_WORDS },
+  ];
+}
+
 /*
  * Off-topic words in Arabic script must be whole words (with the usual
  * prefixes and endings): short ones like كاس or یانە sit inside many
@@ -329,35 +353,67 @@ export type NewsRelevance = {
   /** False: not security news for Iraq and the Region. */
   relevant: boolean;
   /** Why it was hidden, for the label on a shown-anyway story. */
-  reason?: "offTopic" | "noSecurity";
+  reason?: "offTopic" | "noSecurity" | "learned" | "blocked";
 };
 
+export type RelevanceContext = {
+  /** Places in Iraq the headline names (from `findPlaces`). */
+  placesInIraq: number;
+  /** The headline names Iraq, the Region or their forces. */
+  inIraq: boolean;
+  /** The headline names one of Iraq's neighbours or the region. */
+  nearIraq?: boolean;
+  /** Words admins blocked ("Words to exclude"): always hide. */
+  blocked?: string[];
+  /** The filter Harekar's own model learned (`story-model-train.ts`), when in use. */
+  model?: FieldModel | null;
+};
+
+/** How sure the learned filter must be to overrule the rules. */
+export const RELEVANCE_CONFIDENCE = 0.85;
+
+/** The rules' answer alone (no blocked words, no model): used to test the model fairly. */
+export function rulesRelevance(title: string, ctx: RelevanceContext): NewsRelevance {
+  const text = normalise(title);
+  const { security: securityWords, offTopic: offTopicWords } = filterLists();
+  const security = countHits(text, securityWords);
+  const offTopic = countWords(text, offTopicWords);
+  const iraq = ctx.inIraq || ctx.placesInIraq > 0;
+  if (offTopic > 0 && !(security >= 2 || (security >= 1 && iraq))) return { relevant: false, reason: "offTopic" };
+  // Only English headlines: those come from international feeds as well;
+  // an Arabic or Kurdish headline here is local news by its outlet.
+  if (security === 0 && !iraq && !ctx.nearIraq && !ARABIC_SCRIPT.test(title)) return { relevant: false, reason: "noSecurity" };
+  return { relevant: true };
+}
+
+/** The words the learned filter reads: the headline only. */
+export function relevanceTokens(title: string): string[] {
+  return normalise(title)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => w.length >= 2 && !/^\d+$/.test(w));
+}
+
 /**
- * Whether a headline is security news worth listing. `placesInIraq` is how
- * many places in Iraq the headline names (from `findPlaces`).
+ * Whether a headline is security news worth listing.
  *
  * - Off-topic words (shares, phones, sport, films…) hide a story unless it is
  *   clearly security news in Iraq too ("Explosion at Erbil stadium" stays).
  * - With no security word at all, an English story stays only when it is
- *   about Iraq, the Region or a neighbour (`nearIraq`); "Swedish ice hotel
- *   reopens" does not.
- * - Words an admin blocked (`blocked`) always hide.
+ *   about Iraq, the Region or a neighbour; "Swedish ice hotel reopens" does not.
+ * - Harekar's own learned filter, when switched on and sure, overrules both:
+ *   it has seen which stories the team used and which they marked "Not useful".
+ * - Words an admin blocked always hide.
  */
-export function newsRelevance(
-  title: string,
-  placesInIraq: number,
-  inIraq: boolean,
-  blocked: string[] = [],
-  nearIraq = false,
-): NewsRelevance {
+export function newsRelevance(title: string, ctx: RelevanceContext): NewsRelevance {
   const text = normalise(title);
-  if (blocked.some((word) => hits(text, word))) return { relevant: false, reason: "offTopic" };
-  const security = countHits(text, SECURITY_WORDS);
-  const offTopic = countWords(text, OFF_TOPIC_WORDS);
-  const iraq = inIraq || placesInIraq > 0;
-  if (offTopic > 0 && !(security >= 2 || (security >= 1 && iraq))) return { relevant: false, reason: "offTopic" };
-  // Only English headlines: those come from international feeds as well;
-  // an Arabic or Kurdish headline here is local news by its outlet.
-  if (security === 0 && !iraq && !nearIraq && !ARABIC_SCRIPT.test(title)) return { relevant: false, reason: "noSecurity" };
-  return { relevant: true };
+  if ((ctx.blocked ?? []).some((word) => hits(text, word))) return { relevant: false, reason: "blocked" };
+  const rules = rulesRelevance(title, ctx);
+  if (ctx.model?.active) {
+    const guess = predictField(ctx.model, relevanceTokens(title));
+    if (guess && guess.confidence >= RELEVANCE_CONFIDENCE) {
+      if (guess.value === "hide") return { relevant: false, reason: rules.relevant ? "learned" : rules.reason };
+      if (guess.value === "keep") return { relevant: true };
+    }
+  }
+  return rules;
 }

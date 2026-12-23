@@ -1312,7 +1312,12 @@
           "classification": "Event type",
           "category": "Category"
         },
-        "failed": "Training failed. Please try again."
+        "failed": "Training failed. Please try again.",
+        "filter": {
+          "title": "Security news filter (fetch list)",
+          "intro": "Learns which fetched stories you want: the stories your team saved count as wanted, the ones marked “Not useful” as not wanted. Used once {needed} stories are marked and it does better than the word rules, and only when it is sure.",
+          "marked": "{count} of {needed} marked “Not useful”"
+        }
       },
       "learned": {
         "title": "What the system has learned",
@@ -2050,8 +2055,54 @@
         "blockHint": "Hide every story with this word, for all admins:",
         "reason": {
           "offTopic": "Not security news",
-          "noSecurity": "Not about security or Iraq"
-        }
+          "noSecurity": "Not about security or Iraq",
+          "learned": "Learned: not useful",
+          "blocked": "Has a blocked word",
+          "marked": "Marked not useful"
+        },
+        "markedOne": "Marked not useful: “{title}”. The model learns from it.",
+        "undo": "Undo",
+        "close": "Close",
+        "usefulAfterAll": "Useful after all"
+      },
+      "ruleWords": {
+        "title": "Word rules",
+        "intro": "The words the automatic tagging and the news filter look for. Pick a list, take out a built-in word with × (↺ brings it back) or add your own. English words match from the start of a word (“attack” finds “attacks”); Arabic and Kurdish words match inside words too. A word ending in $ must match whole. Try a headline below before saving; saved changes apply for every admin.",
+        "adminOnly": "Only full admins can change the word rules.",
+        "list": "Word list",
+        "groups": {
+          "news": "News filter",
+          "type": "Event type",
+          "category": "Category",
+          "severity": "Severity"
+        },
+        "news": {
+          "security": "Security words (keep the story)",
+          "offTopic": "Not security news (hide the story)"
+        },
+        "count": "{count} words",
+        "changedLists": "{count, plural, one {# list changed} other {# lists changed}}",
+        "remove": "Take out “{word}”",
+        "restore": "Bring back “{word}”",
+        "addPlaceholder": "Add a word or phrase, then press Enter",
+        "add": "Add",
+        "resetList": "Back to the built-in words for this list",
+        "testPlaceholder": "Try a headline, e.g. Drone strike near Koya",
+        "test": "Test",
+        "testResult": "Event type: {type} · Category: {category} · Severity: {severity}",
+        "shown": "Shown in the fetch list",
+        "hidden": "Hidden: {reason}",
+        "reasons": {
+          "offTopic": "not security news",
+          "noSecurity": "not about security or Iraq",
+          "learned": "learned",
+          "blocked": "blocked word"
+        },
+        "save": "Save for all admins",
+        "saving": "Saving…",
+        "discard": "Discard changes",
+        "saved": "Saved. The rules use the new words now.",
+        "failed": "Could not save. Please try again."
       }
     },
     "emailing": {

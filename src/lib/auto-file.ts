@@ -11,6 +11,7 @@ import { hits, normalise } from "@/lib/keyword-match";
 import { extractCasualties } from "@/lib/casualties";
 import { learnedTypeWords, significantWords } from "@/lib/learned";
 import { modelSuggestion } from "@/lib/story-model";
+import { editedWords, ruleWordsVersion } from "@/lib/rule-words";
 import { KURDISTAN_GOVERNORATES, OUTSIDE_IRAQ, findPlaces, isOutsideIraq } from "@/lib/places";
 
 /**
@@ -143,6 +144,38 @@ const SECTION_RULES: Rule<ReportCategory>[] = [
 const HIGH_WORDS = ["killed", "dead", "death toll", "deaths", "bodies", "massacre", "suicide", "explosion", "ied", "car bomb", "drone strike", "airstrike", "missile", "rocket attack", "kidnap", "hostage", "isis attack", "قتلى", "مقتل", "انفجار", "مسيرة", "صاروخ", "اختطاف", "کوژرا", "کوژران", "تەقینەوە", "ڕفاندن"];
 const MEDIUM_WORDS = ["injured", "wounded", "arrest", "clash", "protest", "demonstrat", "fire", "accident", "attack", "shooting", "gunfire", "threat", "bomb", "ied", "roadside", "mortar", "shell", "rocket", "grenade", "kidnap", "abduct", "جرحى", "إصابة", "اعتقال", "اشتباك", "احتجاج", "حريق", "حادث", "بریندار", "دەستگیر", "پێکدادان", "خۆپیشاندان", "ئاگر"];
 
+/*
+ * The lists as the admin edited them (Sources → Word rules, `rule-words.ts`),
+ * rebuilt only when the changes do.
+ */
+const editedCache = new Map<unknown, { version: number; value: unknown }>();
+function edited<T>(source: unknown, build: () => T): T {
+  const version = ruleWordsVersion();
+  const hit = editedCache.get(source);
+  if (hit && hit.version === version) return hit.value as T;
+  const value = build();
+  editedCache.set(source, { version, value });
+  return value;
+}
+const editedRules = <T extends string>(prefix: string, rules: Rule<T>[]): Rule<T>[] =>
+  edited(rules, () => rules.map((rule) => ({ value: rule.value, words: editedWords(`${prefix}:${rule.value}`, rule.words) })));
+const editedList = (list: string, words: string[]): string[] => edited(words, () => editedWords(list, words));
+
+/** Every word list the rules use, as built in, for the Word rules panel. */
+export function builtInRuleLists(): { key: string; group: "type" | "category" | "severity"; value: string; words: string[] }[] {
+  return [
+    ...[...CLASSIFICATION_RULES, ...ACRONYM_RULES, ...POLITICAL_RULE].map((rule) => ({
+      key: `type:${rule.value}`,
+      group: "type" as const,
+      value: rule.value,
+      words: rule.words,
+    })),
+    ...SECTION_RULES.map((rule) => ({ key: `category:${rule.value}`, group: "category" as const, value: rule.value, words: rule.words })),
+    { key: "severity:HIGH", group: "severity", value: "HIGH", words: HIGH_WORDS },
+    { key: "severity:MEDIUM", group: "severity", value: "MEDIUM", words: MEDIUM_WORDS },
+  ];
+}
+
 /**
  * Whether normalised text contains a rule word. English words match from the
  * start of a word, so "ied" does not fire on "carried" nor "oil" on
@@ -229,18 +262,20 @@ export function autoFile(title: string, body: string): AutoFiling {
 
   // Disposal outranks everything else: "bomb squad defuses explosive device"
   // is an EOD story, however many explosive words it also contains.
-  const eod = CLASSIFICATION_RULES.find((rule) => rule.value === "EOD")!;
+  const classificationRules = editedRules("type", CLASSIFICATION_RULES);
+  const acronymRules = editedRules("type", ACRONYM_RULES);
+  const eod = classificationRules.find((rule) => rule.value === "EOD")!;
   const incident =
     hitCount(headline, eod.words) + hitCount(story, eod.words) > 0
       ? "EOD"
-      : bestRule(headline, story, CLASSIFICATION_RULES);
+      : bestRule(headline, story, classificationRules);
   const builtIn =
     incident ??
     // An acronym in the headline says what the story is about; one only in
     // the body ("… border crossings") is context, so politics comes first.
-    bestRule(headline, "", ACRONYM_RULES) ??
-    bestRule(headline, story, POLITICAL_RULE) ??
-    bestRule(headline, story, ACRONYM_RULES) ??
+    bestRule(headline, "", acronymRules) ??
+    bestRule(headline, story, editedRules("type", POLITICAL_RULE)) ??
+    bestRule(headline, story, acronymRules) ??
     "GENERAL";
   // What Harekar's analysts taught it (`learned.ts`): it decides when two or
   // more taught words agree, or when no incident word was found at all.
@@ -252,16 +287,16 @@ export function autoFile(title: string, body: string): AutoFiling {
     ? "SECURITY"
     : LOCAL_TYPES.includes(classification)
       ? "LOCAL_INTERNATIONAL"
-      : bestRule(headline, story, SECTION_RULES) ??
+      : bestRule(headline, story, editedRules("category", SECTION_RULES)) ??
       (classification === "POLITICAL" ? "GOVERNANCE_POLITICAL" : "LOCAL_INTERNATIONAL");
   const category = (modelSuggestion("category", title, body) as ReportCategory | null) ?? categoryByRules;
 
   // Casualty figures settle it: anyone killed is High, anyone injured at least Medium.
   const casualties = extractCasualties(title, body);
   const severity: EventSeverity =
-    casualties.killed > 0 || hitCount(text, HIGH_WORDS) > 0
+    casualties.killed > 0 || hitCount(text, editedList("severity:HIGH", HIGH_WORDS)) > 0
       ? "HIGH"
-      : casualties.injured > 0 || hitCount(text, MEDIUM_WORDS) > 0
+      : casualties.injured > 0 || hitCount(text, editedList("severity:MEDIUM", MEDIUM_WORDS)) > 0
         ? "MEDIUM"
         : "LOW";
 

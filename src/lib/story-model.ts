@@ -36,7 +36,16 @@ export type StoryModel = {
   trainedAt: string;
   stories: number;
   fields: Partial<Record<ModelField, FieldModel>>;
+  /**
+   * The security-news filter of the fetch list: "keep" (stories the team
+   * saved) or "hide" (headlines marked "Not useful"). Accuracies here are
+   * balanced — the mean of the two classes' — since keeps far outnumber hides.
+   */
+  relevance?: FieldModel & { keep: number; hide: number };
 };
+
+/** "Not useful" examples needed before the learned filter may be used. */
+export const MIN_HIDE_EXAMPLES = 30;
 
 /** Stories needed before the model may be used at all. */
 export const MIN_STORIES = 500;

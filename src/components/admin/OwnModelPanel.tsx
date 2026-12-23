@@ -17,6 +17,12 @@ export type OwnModelStatus = {
     combinedAccuracy: number;
     active: boolean;
   }[];
+  /** The fetch list's security-news filter: "Not useful" marks so far, and the model's test. */
+  relevance?: {
+    marked: number;
+    needed: number;
+    model: { accuracy: number; rulesAccuracy: number; combinedAccuracy: number; active: boolean } | null;
+  };
 };
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
@@ -91,6 +97,31 @@ export default function OwnModelPanel({ status }: { status: OwnModelStatus }) {
               ))}
             </tbody>
           </table>
+        )}
+        {status.relevance && (
+          <div className="border-bone/10 space-y-1 border-t pt-3 text-xs">
+            <p className="text-bone font-medium">{t("filter.title")}</p>
+            <p className="text-bone/55 leading-relaxed">{t("filter.intro", { needed: status.relevance.needed })}</p>
+            <p className="text-bone/70">
+              {t("filter.marked", { count: status.relevance.marked, needed: status.relevance.needed })}
+              {" · "}
+              {status.relevance.model ? (
+                <>
+                  {t("model")} {pct(status.relevance.model.accuracy)} · {t("rules")} {pct(status.relevance.model.rulesAccuracy)} ·{" "}
+                  {t("together")} {pct(status.relevance.model.combinedAccuracy)} ·{" "}
+                  <span className={status.relevance.model.active ? "text-status-clear font-semibold" : "text-bone/50"}>
+                    {status.relevance.model.active
+                      ? t("on")
+                      : status.relevance.marked < status.relevance.needed
+                        ? t("learning")
+                        : t("notBetter")}
+                  </span>
+                </>
+              ) : (
+                <span className="text-bone/50">{t("learning")}</span>
+              )}
+            </p>
+          </div>
         )}
         {failed && <p className="text-status-critical text-xs">{t("failed")}</p>}
       </div>

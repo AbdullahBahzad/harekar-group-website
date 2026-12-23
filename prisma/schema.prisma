@@ -1022,6 +1022,28 @@ model LearnedTerm {
 }
 
 /// Harekar's own trained text classifier (src/lib/story-model.ts), one row ("default").
+/// A fetched headline an operator marked "Not useful" (Sources → fetch list):
+/// hidden from later fetches and taught to Harekar's own model as news the
+/// bulletin does not want (`story-model-train.ts`).
+model NewsFeedback {
+  id          String   @id @default(cuid())
+  url         String   @unique
+  title       String
+  /// "notUseful" for now; kept open for other verdicts later.
+  verdict     String   @default("notUseful")
+  createdAt   DateTime @default(now())
+  createdById String?
+}
+
+/// Admin changes to the built-in word rules (Sources → Word rules): per list,
+/// words added and built-in words removed (`rule-words.ts`).
+model RuleWords {
+  id          String   @id @default("default")
+  data        Json     @default("{}")
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}
+
 model StoryModel {
   id        String   @id @default("default")
   data      Json

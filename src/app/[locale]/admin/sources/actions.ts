@@ -36,6 +36,7 @@ import { autoFile } from "@/lib/auto-file";
 import { cleanEvent, repeatedLines } from "@/lib/clean-saved-events";
 import { applyLearned, learnFromItems } from "@/lib/learn";
 import { applyStoryModel, retrainIfStale } from "@/lib/story-model-train";
+import { applyRuleWords } from "@/lib/rule-words-store";
 import { fetchHeadlines, type Headline } from "@/lib/headlines";
 import {
   listCombinedSources,
@@ -163,6 +164,7 @@ export async function fetchAllSourceHeadlines(
   sourceUrls?: string[],
 ): Promise<SourceHeadlines[]> {
   await assertReportsAccess();
+  await applyRuleWords(); // the sort reads the edited off-topic list
 
   const all = await listCombinedSources();
   const wanted =
@@ -835,6 +837,7 @@ export async function fetchKeywordHeadlines(
   settings: NewsWatchlistSettings,
 ): Promise<KeywordFetchResult> {
   await assertReportsAccess();
+  await applyRuleWords(); // the sort reads the edited off-topic list
   const include = cleanKeywords(settings.includeKeywords);
   const exclude = cleanKeywords(settings.excludeKeywords);
 

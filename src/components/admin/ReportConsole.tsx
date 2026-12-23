@@ -16,6 +16,8 @@ import { loadConsoleReport } from "@/app/[locale]/admin/sources/history-actions"
 import type { HistoryEntry } from "@/lib/history-index";
 import type { PeriodKind } from "@/lib/report-periods";
 import HeadlineBrowser from "@/components/admin/HeadlineBrowser";
+import { setRuleWordEdits, type RuleWordEdits } from "@/lib/rule-words";
+import type { FieldModel } from "@/lib/story-model";
 import ReportEditor from "@/components/report-editor/ReportEditor";
 import { emptyDraft, fullMatrix, type ReportDraft } from "@/lib/report-draft";
 import { resolveLayout } from "@/lib/report-design";
@@ -87,6 +89,8 @@ function newRow(region: Region = "KURDISTAN"): SourceRow {
 const NO_LEARNED: LearnedTerm[] = [];
 const DEFAULT_LINKS: Record<PeriodKind, boolean> = { WEEKLY: false, MONTHLY: true, SIXMONTH: true, YEARLY: true, CUSTOM: true };
 
+const NO_RULE_WORDS: RuleWordEdits = {};
+
 export default function ReportConsole({
   reports = [],
   canGenerate,
@@ -101,6 +105,9 @@ export default function ReportConsole({
   defaultLook = DEFAULT_REPORT_STYLE,
   reportLogos = [],
   acronymCount = 0,
+  ruleWords = NO_RULE_WORDS,
+  relevanceModel = null,
+  notUseful = [],
 }: {
   reports: ConsoleReport[];
   canGenerate: boolean;
@@ -122,9 +129,16 @@ export default function ReportConsole({
   reportLogos?: ReportLogoInfo[];
   /** How many acronyms the list has, for the editor's acronyms page. */
   acronymCount?: number;
+  /** The admin's word-rule changes — see `rule-words.ts`. */
+  ruleWords?: RuleWordEdits;
+  /** The security-news filter Harekar's own model learned, when trained. */
+  relevanceModel?: FieldModel | null;
+  /** Headlines marked "Not useful" (URLs), hidden from the fetch list. */
+  notUseful?: string[];
 }) {
   // The browser files headlines too (the fetch list, "Auto-fill"), with the same lessons as the server.
   setLearned(learned);
+  setRuleWordEdits(ruleWords);
   const t = useTranslations("admin");
   const locale = useLocale();
   const [sources, setSources] = useState<SourceRow[]>([newRow()]);
@@ -805,6 +819,8 @@ export default function ReportConsole({
                   isPulling={isPullingHeadlines}
                   blocked={excludeKeywords}
                   onBlockWord={handleBlockWord}
+                  model={relevanceModel}
+                  notUseful={notUseful}
                 />
               )}
             </div>

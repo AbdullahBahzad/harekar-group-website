@@ -2,7 +2,10 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { autoFile } from "@/lib/auto-file";
 import { applyLearned } from "@/lib/learn";
+import { RELEVANCE_CONFIDENCE, relevanceTokens, rulesRelevance } from "@/lib/headline-relevance";
+import { findPlaces, mentionsIraq, mentionsNearIraq } from "@/lib/places";
 import {
+  MIN_HIDE_EXAMPLES,
   MIN_CONFIDENCE,
   MIN_STORIES,
   MODEL_FIELDS,
@@ -107,6 +110,74 @@ export function buildFields(stories: Story[]): Partial<Record<ModelField, FieldM
   return fields;
 }
 
+/** Saved-story headlines kept for the filter at most (the newest). */
+const MAX_KEEP_EXAMPLES = 4000;
+const RELEVANCE_WORDS = 3000;
+
+/**
+ * Trains and tests the fetch list's security-news filter. Pure: no database.
+ * `keep` and `hide` are headlines, oldest first. The newest 20% of each is
+ * held back for the test, scored as the mean of the two classes' accuracy.
+ */
+export function buildRelevanceField(keep: string[], hide: string[]): StoryModel["relevance"] | undefined {
+  if (keep.length < 20 || hide.length < 5) return undefined;
+  const label = (titles: string[], value: string) => titles.map((title) => ({ title, tokens: relevanceTokens(title), label: value }));
+  const keepRows = label(keep.slice(-MAX_KEEP_EXAMPLES), "keep");
+  const hideRows = label(hide, "hide");
+  const split = <T,>(rows: T[]) => {
+    const cut = Math.floor(rows.length * 0.8);
+    return [rows.slice(0, cut), rows.slice(cut)] as const;
+  };
+  const [keepTrain, keepTest] = split(keepRows);
+  const [hideTrain, hideTest] = split(hideRows);
+
+  // Equal priors: far more stories are saved than marked, and that alone
+  // must not decide; the words do.
+  const fit = (rows: { tokens: string[]; label: string }[]) => {
+    const model = train(rows);
+    const words = Object.fromEntries(Object.entries(model.words).slice(0, RELEVANCE_WORDS));
+    return { ...model, words, priors: model.classes.map(() => Math.log(1 / model.classes.length)) };
+  };
+  const trial = { ...fit([...keepTrain, ...hideTrain]), accuracy: 0, rulesAccuracy: 0, combinedAccuracy: 0, active: false };
+
+  const score = (rows: typeof keepTest) => {
+    let model = 0;
+    let rules = 0;
+    let combined = 0;
+    for (const row of rows) {
+      const guess = predictField(trial, row.tokens);
+      const ruled = rulesRelevance(row.title, {
+        placesInIraq: findPlaces(row.title).length,
+        inIraq: mentionsIraq(row.title),
+        nearIraq: mentionsNearIraq(row.title),
+      }).relevant
+        ? "keep"
+        : "hide";
+      const together = guess && guess.confidence >= RELEVANCE_CONFIDENCE ? guess.value : ruled;
+      if (guess?.value === row.label) model += 1;
+      if (ruled === row.label) rules += 1;
+      if (together === row.label) combined += 1;
+    }
+    const n = Math.max(1, rows.length);
+    return { model: model / n, rules: rules / n, combined: combined / n };
+  };
+  const k = score(keepTest);
+  const h = score(hideTest);
+  const mean = (a: number, b: number) => Math.round(((a + b) / 2) * 1000) / 1000;
+  const combinedAccuracy = mean(k.combined, h.combined);
+  const rulesAccuracy = mean(k.rules, h.rules);
+
+  return {
+    ...fit([...keepRows, ...hideRows]),
+    accuracy: mean(k.model, h.model),
+    rulesAccuracy,
+    combinedAccuracy,
+    active: hide.length >= MIN_HIDE_EXAMPLES && combinedAccuracy > rulesAccuracy,
+    keep: keepRows.length,
+    hide: hideRows.length,
+  };
+}
+
 export async function trainStoryModel(): Promise<StoryModel> {
   setStoryModel(null); // the rules alone, for a fair comparison
   await applyLearned();
@@ -125,7 +196,14 @@ export async function trainStoryModel(): Promise<StoryModel> {
   }));
 
   const fields = buildFields(stories);
-  const model: StoryModel = { version: 1, trainedAt: new Date().toISOString(), stories: stories.length, fields };
+  const marked = await prisma.newsFeedback
+    .findMany({ where: { verdict: "notUseful" }, select: { title: true }, orderBy: { createdAt: "asc" } })
+    .catch(() => []);
+  const relevance = buildRelevanceField(
+    rows.map((r) => r.title),
+    marked.map((m) => m.title),
+  );
+  const model: StoryModel = { version: 1, trainedAt: new Date().toISOString(), stories: stories.length, fields, relevance };
   await prisma.storyModel.upsert({
     where: { id: "default" },
     create: { id: "default", data: model as unknown as Prisma.InputJsonValue },

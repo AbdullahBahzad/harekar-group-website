@@ -12,10 +12,12 @@ import AcronymsPanel from "@/components/admin/AcronymsPanel";
 import { listAcronymsForAdmin } from "@/lib/acronyms-db";
 import LearnedTermsPanel from "@/components/admin/LearnedTermsPanel";
 import OwnModelPanel from "@/components/admin/OwnModelPanel";
-import { MIN_STORIES, type StoryModel } from "@/lib/story-model";
+import { MIN_HIDE_EXAMPLES, MIN_STORIES, type StoryModel } from "@/lib/story-model";
 import { setLearned, learnedTypeWords, type LearnedTerm } from "@/lib/learned";
 import { resolveReportSettings } from "@/lib/report-settings";
 import { loadHistoryIndex } from "@/lib/history-index";
+import { allRuleLists, applyRuleWords, listRecentNotUseful } from "@/lib/rule-words-store";
+import RuleWordsPanel from "@/components/admin/RuleWordsPanel";
 
 export default async function SourcesStation({
   params,
@@ -25,7 +27,7 @@ export default async function SourcesStation({
   const { locale } = await params;
   setRequestLocale(locale);
   // The one station a reports-only operator may open — see `lib/admin.ts`.
-  await requireReportsAccess();
+  const operator = await requireReportsAccess();
   const t = await getTranslations({ locale, namespace: "admin.reports" });
 
   const { data: reports, preview } = await getRecentReports(30);
@@ -81,6 +83,11 @@ export default async function SourcesStation({
   }));
   setLearned(learned);
   const activeWords = learnedTypeWords();
+  // The admin's changes to the word rules, applied here too so the server's filing matches.
+  const ruleWords = await applyRuleWords();
+  // Headlines marked "Not useful" lately: hidden from the fetch list (a homepage keeps a story a few days).
+  const notUseful = await listRecentNotUseful();
+  const notUsefulTotal = await prisma.newsFeedback.count().catch(() => 0);
 
   // Harekar's own model — none trained yet (or no table yet) reads as not started.
   const [storyCount, modelRow] = await Promise.all([
@@ -125,6 +132,9 @@ export default async function SourcesStation({
         defaultLook={resolveReportSettings(reportSettings?.data).style}
         reportLogos={reportLogos}
         acronymCount={acronymList.length}
+        ruleWords={ruleWords}
+        relevanceModel={ownModel?.relevance?.active ? ownModel.relevance : null}
+        notUseful={notUseful}
       />
       <div className="mt-6">
         <ReportClientsPanel clients={clients} />
@@ -151,8 +161,23 @@ export default async function SourcesStation({
                 ? [{ field, trainedOn: f.trainedOn, accuracy: f.accuracy, rulesAccuracy: f.rulesAccuracy, combinedAccuracy: f.combinedAccuracy, active: f.active }]
                 : [];
             }),
+            relevance: {
+              marked: notUsefulTotal,
+              needed: MIN_HIDE_EXAMPLES,
+              model: ownModel?.relevance
+                ? {
+                    accuracy: ownModel.relevance.accuracy,
+                    rulesAccuracy: ownModel.relevance.rulesAccuracy,
+                    combinedAccuracy: ownModel.relevance.combinedAccuracy,
+                    active: ownModel.relevance.active,
+                  }
+                : null,
+            },
           }}
         />
+      </div>
+      <div className="mt-6">
+        <RuleWordsPanel lists={allRuleLists()} initial={ruleWords} canEdit={operator.isAdmin} />
       </div>
       <div className="mt-6">
         <LearnedTermsPanel

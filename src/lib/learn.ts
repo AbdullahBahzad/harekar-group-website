@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { applyRuleWords } from "@/lib/rule-words-store";
 import { autoFile } from "@/lib/auto-file";
 import { normalise } from "@/lib/keyword-match";
 import { setLearned, significantWords, type LearnedTerm } from "@/lib/learned";
@@ -26,7 +27,9 @@ export async function loadLearnedTerms(): Promise<LearnedTerm[]> {
 
 /** Loads the learned list and hands it to the rules, before filing on the server. */
 export async function applyLearned(): Promise<void> {
-  setLearned(await loadLearnedTerms());
+  // The admin's word-rule changes go with what was learned: both feed the rules.
+  const [terms] = await Promise.all([loadLearnedTerms(), applyRuleWords()]);
+  setLearned(terms);
 }
 
 /**

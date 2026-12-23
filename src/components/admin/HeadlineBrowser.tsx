@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import type { FieldModel } from "@/lib/story-model";
+import { markNotUseful, unmarkNotUseful } from "@/app/[locale]/admin/sources/filter-actions";
 import { useTranslations } from "next-intl";
 import type { Headline } from "@/lib/headlines";
 import { autoFile, type AutoFiling } from "@/lib/auto-file";
@@ -37,7 +39,8 @@ export type SourceGroup = {
   failed: boolean;
 };
 
-type Entry = Headline & { source: string; filing: AutoFiling; scope: Region; relevance: NewsRelevance };
+type Hidden = NewsRelevance & { marked?: boolean };
+type Entry = Headline & { source: string; filing: AutoFiling; scope: Region; relevance: Hidden };
 
 /** Words of a headline an admin can block, as written (short words and digits left out). */
 function blockableWords(title: string): string[] {
@@ -68,6 +71,8 @@ export default function HeadlineBrowser({
   isPulling,
   blocked = [],
   onBlockWord,
+  model = null,
+  notUseful = [],
 }: {
   groups: SourceGroup[];
   checked: ReadonlyMap<string, unknown>;
@@ -80,13 +85,36 @@ export default function HeadlineBrowser({
   blocked?: string[];
   /** Blocks a word for every admin (adds it to "Words to exclude" and saves). */
   onBlockWord?: (word: string) => void;
+  /** The filter Harekar's own model learned, when in use. */
+  model?: FieldModel | null;
+  /** Headlines marked "Not useful" before (URLs). */
+  notUseful?: string[];
 }) {
   const t = useTranslations("admin.reports");
   const v = useTranslations("reportVocab");
   const [filters, setFilters] = useState<NewsFilterState>(NO_NEWS_FILTERS);
   // Not security news for Iraq and the Region is hidden unless asked for.
   const [showHidden, setShowHidden] = useState(false);
-  const [blocking, setBlocking] = useState<string | null>(null);
+  // "Not useful" marks made here, on top of the saved ones; `null` = taken back.
+  const [marks, setMarks] = useState<Map<string, boolean>>(new Map());
+  // The story just marked, for "also hide every story with…" and Undo.
+  const [lastMarked, setLastMarked] = useState<{ title: string; url: string } | null>(null);
+  const [, startMark] = useTransition();
+  const savedMarks = useMemo(() => new Set(notUseful), [notUseful]);
+  const isMarked = (url: string) => marks.get(url) ?? savedMarks.has(url);
+
+  function mark(entry: { title: string; url: string }, on: boolean) {
+    setMarks((prev) => new Map(prev).set(entry.url, on));
+    setLastMarked(on ? { title: entry.title, url: entry.url } : null);
+    startMark(async () => {
+      try {
+        if (on) await markNotUseful({ title: entry.title, url: entry.url });
+        else await unmarkNotUseful(entry.url);
+      } catch {
+        // The mark still applies on this screen; it is only not remembered.
+      }
+    });
+  }
 
   const entries: Entry[] = useMemo(
     () =>
@@ -95,23 +123,27 @@ export default function HeadlineBrowser({
           const filing = autoFile(headline.title, "");
           // A place named in the headline decides the scope; otherwise the
           // outlet's own region does.
-          const relevance = newsRelevance(
-            headline.title,
-            filing.places?.length ?? 0,
-            mentionsIraq(headline.title),
+          const relevance = newsRelevance(headline.title, {
+            placesInIraq: filing.places?.length ?? 0,
+            inIraq: mentionsIraq(headline.title),
+            nearIraq: mentionsNearIraq(headline.title),
             blocked,
-            mentionsNearIraq(headline.title),
-          );
+            model,
+          });
           return { ...headline, source: group.name, filing, scope: filing.region ?? group.defaultRegion, relevance };
         }),
       ),
-    [groups, blocked],
+    [groups, blocked, model],
   );
 
   // The same story from several outlets is listed once, with the others named on it.
   const same = useMemo(() => groupSameStories(entries), [entries]);
 
-  const listed = entries.filter((entry) => !same.get(entry.url)?.duplicateOf);
+  const listed = entries
+    .filter((entry) => !same.get(entry.url)?.duplicateOf)
+    .map((entry): Entry =>
+      isMarked(entry.url) ? { ...entry, relevance: { relevant: false, reason: entry.relevance.reason, marked: true } } : entry,
+    );
   const hiddenCount = listed.filter((entry) => !entry.relevance.relevant).length;
   const visible = listed.filter((entry) => showHidden || entry.relevance.relevant).filter((entry) =>
     newsMatches(filters, {
@@ -146,6 +178,38 @@ export default function HeadlineBrowser({
         )}
       </div>
 
+      {lastMarked && (
+        <div role="status" className="border-bone/14 rounded-lg border bg-white px-3 py-2 text-xs">
+          <p className="text-bone/70">
+            {t("relevance.markedOne", { title: lastMarked.title.slice(0, 90) })}{" "}
+            <button type="button" onClick={() => mark(lastMarked, false)} className="text-gold-deep cursor-pointer underline">
+              {t("relevance.undo")}
+            </button>
+            <button type="button" onClick={() => setLastMarked(null)} className="text-bone/45 ms-3 cursor-pointer" aria-label={t("relevance.close")}>
+              ×
+            </button>
+          </p>
+          {onBlockWord && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
+              <span className="text-bone/55 text-[11px]">{t("relevance.blockHint")}</span>
+              {blockableWords(lastMarked.title).map((word) => (
+                <button
+                  key={word}
+                  type="button"
+                  onClick={() => {
+                    onBlockWord(word);
+                    setLastMarked(null);
+                  }}
+                  className="border-bone/20 hover:border-status-critical hover:text-status-critical cursor-pointer rounded-full border bg-white px-2 py-0.5 text-[11px]"
+                >
+                  {word}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {failed.length > 0 && (
         <p className="text-bone/45 text-[11px]">{v("newsFilters.unavailable", { names: failed.join(", ") })}</p>
       )}
@@ -177,39 +241,20 @@ export default function HeadlineBrowser({
                   {entry.source}
                   {entry.date && ` | ${entry.date}`}
                   {!entry.relevance.relevant && (
-                    <span className="text-status-elevated ms-2">{t(`relevance.reason.${entry.relevance.reason ?? "offTopic"}`)}</span>
+                    <span className="text-status-elevated ms-2">
+                      {t(`relevance.reason.${entry.relevance.marked ? "marked" : (entry.relevance.reason ?? "offTopic")}`)}
+                    </span>
                   )}
-                  {onBlockWord && entry.relevance.relevant && (
-                    <button
-                      type="button"
-                      onClick={() => setBlocking(blocking === entry.url ? null : entry.url)}
-                      aria-expanded={blocking === entry.url}
-                      className="hover:text-status-critical ms-2 cursor-pointer underline"
-                    >
+                  {entry.relevance.marked ? (
+                    <button type="button" onClick={() => mark(entry, false)} className="hover:text-gold-deep ms-2 cursor-pointer underline">
+                      {t("relevance.usefulAfterAll")}
+                    </button>
+                  ) : (
+                    <button type="button" onClick={() => mark(entry, true)} className="hover:text-status-critical ms-2 cursor-pointer underline">
                       {t("relevance.notUseful")}
                     </button>
                   )}
                 </p>
-                {blocking === entry.url && onBlockWord && (
-                  <div className="border-bone/14 mt-2 rounded-lg border bg-[#faf8f2] p-2">
-                    <p className="text-bone/70 text-[11px]">{t("relevance.blockHint")}</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {blockableWords(entry.title).map((word) => (
-                        <button
-                          key={word}
-                          type="button"
-                          onClick={() => {
-                            onBlockWord(word);
-                            setBlocking(null);
-                          }}
-                          className="border-bone/20 hover:border-status-critical hover:text-status-critical cursor-pointer rounded-full border bg-white px-2 py-0.5 text-[11px]"
-                        >
-                          {word}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
                 {(same.get(entry.url)?.others.length ?? 0) > 0 && (
                   <p className="text-bone/60 mt-0.5 text-[11px]">
                     {t("alsoReportedBy")}{" "}
