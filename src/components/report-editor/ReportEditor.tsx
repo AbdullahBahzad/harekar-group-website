@@ -91,6 +91,22 @@ export default function ReportEditor(props: ReportEditorProps) {
   const [scale, setScale] = useState(1.2);
   const [withSources, setWithSources] = useState(true);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // Full screen covers the admin menu; hiding the side panels gives the page the whole width.
+  const [full, setFull] = useState(false);
+  const [panels, setPanels] = useState(true);
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !(e.target as HTMLElement)?.isContentEditable) setFull(false);
+    };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [full]);
   const [message, setMessage] = useState<string | null>(null);
 
   /* ---- presets ---- */
@@ -296,7 +312,7 @@ export default function ReportEditor(props: ReportEditorProps) {
   const btn = "border-bone/20 text-bone/75 hover:border-gold hover:text-gold-deep inline-flex min-h-9 cursor-pointer items-center border bg-white px-3 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
-    <div className="space-y-3" onPaste={(e) => {
+    <div className={full ? "fixed inset-0 z-[60] space-y-3 overflow-y-auto bg-[#f4f1ea] p-3" : "space-y-3"} onPaste={(e) => {
       const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
       const target = e.target as HTMLElement;
       if (!file || target.isContentEditable || /^(INPUT|TEXTAREA)$/.test(target.tagName)) return;
@@ -377,6 +393,14 @@ export default function ReportEditor(props: ReportEditorProps) {
             </select>
           </label>
         )}
+        {view !== "final" && (
+          <button type="button" onClick={() => setPanels(!panels)} className={btn} aria-pressed={!panels}>
+            {t(panels ? "layout.hidePanels" : "layout.showPanels")}
+          </button>
+        )}
+        <button type="button" onClick={() => setFull(!full)} className={btn} aria-pressed={full} title={full ? "Esc" : undefined}>
+          {t(full ? "layout.exitFull" : "layout.full")}
+        </button>
         {props.toolbar}
 
         <div className="ms-auto flex gap-2">
@@ -450,9 +474,13 @@ export default function ReportEditor(props: ReportEditorProps) {
           )}
         </div>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-[230px_minmax(0,1fr)_270px]">
+        <div
+          className={`grid gap-3 ${
+            panels ? "lg:grid-cols-[230px_minmax(0,1fr)_270px]" : selected ? "lg:grid-cols-[minmax(0,1fr)_270px]" : ""
+          }`}
+        >
           {/* ---- left: insert, pages ---- */}
-          <aside className="space-y-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:self-start lg:overflow-y-auto">
+          <aside className={`${panels ? "" : "hidden"} space-y-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:self-start lg:overflow-y-auto`}>
             <div className="border-bone/14 space-y-2 border bg-white p-3">
               <p className="text-bone/60 text-[11px] font-semibold tracking-wide uppercase">{t("insert.title")}</p>
               <div className="grid grid-cols-2 gap-1.5">
@@ -522,7 +550,7 @@ export default function ReportEditor(props: ReportEditorProps) {
           </div>
 
           {/* ---- right: the selected element, or the design ---- */}
-          <aside className="space-y-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:self-start lg:overflow-y-auto">
+          <aside className={`${panels || selected ? "" : "hidden"} space-y-3 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:self-start lg:overflow-y-auto`}>
             {selectedElement && (selectedInDesign ? view === "design" : view === "edit") ? (
               <div className="border-bone/14 border bg-white p-3">
                 <ElementPanel

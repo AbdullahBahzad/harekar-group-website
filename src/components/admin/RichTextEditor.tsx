@@ -82,12 +82,15 @@ export function RichTextEditor({
   placeholder,
   minRows = 4,
   ariaLabel,
+  inline = false,
 }: {
   value: string;
   onChange: (html: string, plain: string) => void;
   placeholder?: string;
   minRows?: number;
   ariaLabel?: string;
+  /** On a report page: the page's own text look, and the toolbar only while typing in it. */
+  inline?: boolean;
 }) {
   const t = useTranslations("admin.reports.textEditor");
   const ref = useRef<HTMLDivElement>(null);
@@ -206,8 +209,22 @@ export function RichTextEditor({
     }`;
 
   return (
-    <div className="border-bone/16 focus-within:border-gold border bg-white transition-colors">
-      <div role="toolbar" aria-label={t("toolbar")} className="border-bone/12 flex flex-wrap items-center gap-0.5 border-b px-1.5 py-1">
+    <div
+      className={
+        inline
+          ? "group focus-within:border-gold relative border border-transparent transition-colors hover:border-[#c9a24a]/50"
+          : "border-bone/16 focus-within:border-gold border bg-white transition-colors"
+      }
+    >
+      <div
+        role="toolbar"
+        aria-label={t("toolbar")}
+        className={
+          inline
+            ? "border-bone/12 absolute start-0 bottom-full z-30 hidden flex-wrap items-center gap-0.5 rounded-t border bg-white px-1.5 py-0.5 font-sans shadow-sm group-focus-within:flex"
+            : "border-bone/12 flex flex-wrap items-center gap-0.5 border-b px-1.5 py-1"
+        }
+      >
         {/* onMouseDown preventDefault keeps the text selection while clicking a button. */}
         <button type="button" title={t("bold")} aria-label={t("bold")} aria-pressed={active.bold} onMouseDown={(e) => e.preventDefault()} onClick={() => run("bold")} className={`${button(active.bold)} font-bold`}>
           B
@@ -244,7 +261,7 @@ export function RichTextEditor({
       </div>
       <div className="relative">
         {empty && placeholder && (
-          <p className="text-bone/35 pointer-events-none absolute inset-x-3 top-2 text-sm">{placeholder}</p>
+          <p className={`pointer-events-none absolute ${inline ? "inset-x-0.5 top-0 opacity-40" : "text-bone/35 inset-x-3 top-2 text-sm"}`}>{placeholder}</p>
         )}
         <div
           ref={ref}
@@ -258,8 +275,10 @@ export function RichTextEditor({
           onKeyDown={onKeyDown}
           onKeyUp={refreshActive}
           onMouseUp={refreshActive}
-          style={{ minHeight: `${minRows * 1.65 + 1}rem` }}
-          className="text-bone max-h-[28rem] resize-y overflow-y-auto px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap outline-none [&_mark]:bg-[#fff2a8] [&_mark]:text-inherit [&_ol]:list-decimal [&_ol]:ps-6 [&_ul]:list-disc [&_ul]:ps-6"
+          style={inline ? { minHeight: "1.4em" } : { minHeight: `${minRows * 1.65 + 1}rem` }}
+          className={`${
+            inline ? "px-0.5 py-0 leading-snug" : "text-bone max-h-[28rem] resize-y overflow-y-auto px-3 py-2 text-sm leading-relaxed"
+          } whitespace-pre-wrap outline-none [&_mark]:bg-[#fff2a8] [&_mark]:text-inherit [&_ol]:list-decimal [&_ol]:ps-6 [&_ul]:list-disc [&_ul]:ps-6`}
         />
       </div>
     </div>

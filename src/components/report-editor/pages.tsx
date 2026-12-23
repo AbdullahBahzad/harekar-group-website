@@ -495,8 +495,9 @@ export function SummaryField({ ctx }: { ctx: PageCtx }) {
     return <div className="re-rich" style={{ padding: 3 * ctx.scale }} dangerouslySetInnerHTML={{ __html: richOrPlain(draft.summary, draft.summaryHtml) }} />;
   }
   return (
-    <div className="re-cover-summary font-sans" onPointerDown={(e) => e.stopPropagation()}>
+    <div className="re-cover-summary" onPointerDown={(e) => e.stopPropagation()}>
       <RichTextEditor
+        inline
         value={richOrPlain(draft.summary, draft.summaryHtml)}
         onChange={(html, plain) => ctx.updateDraft((d) => ({ ...d, summaryHtml: html, summary: plain }))}
         placeholder={a("executiveSummaryPlaceholder")}
@@ -759,8 +760,8 @@ function StoryBlock({
             {item.classification ? ` · ${item.classification}` : ""}
           </div>
           {edit ? (
-            <div className="re-story-body font-sans" onPointerDown={(e) => e.stopPropagation()}>
-              <RichTextEditor value={richOrPlain(item.body, item.bodyHtml)} onChange={(html, plain) => update({ body: plain, bodyHtml: html })} ariaLabel={item.title} minRows={2} />
+            <div className="re-story-body text-justify" onPointerDown={(e) => e.stopPropagation()}>
+              <RichTextEditor inline value={richOrPlain(item.body, item.bodyHtml)} onChange={(html, plain) => update({ body: plain, bodyHtml: html })} ariaLabel={item.title} minRows={2} />
             </div>
           ) : (
             <div className="re-rich text-justify" dangerouslySetInnerHTML={{ __html: richOrPlain(item.body, item.bodyHtml) }} />

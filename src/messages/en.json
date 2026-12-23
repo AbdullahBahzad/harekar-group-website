@@ -1743,7 +1743,13 @@
         "unpublishConfirm": "Unpublish this report? Its period will print from the Daily reports again.",
         "periodSaved": "Published.",
         "periodSaveFailed": "Could not publish the report. Please try again.",
-        "summaryLabel": "Summary:"
+        "summaryLabel": "Summary:",
+        "layout": {
+          "full": "Full screen",
+          "exitFull": "Exit full screen",
+          "hidePanels": "Hide panels",
+          "showPanels": "Show panels"
+        }
       },
       "editReport": "Edit",
       "editingNotice": "Editing a saved report of {date}. Saving updates this report only; other reports of the same day stay as they are.",
