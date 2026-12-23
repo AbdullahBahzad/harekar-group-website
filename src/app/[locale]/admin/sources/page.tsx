@@ -16,7 +16,7 @@ import { MIN_HIDE_EXAMPLES, MIN_STORIES, type StoryModel } from "@/lib/story-mod
 import { setLearned, learnedTypeWords, type LearnedTerm } from "@/lib/learned";
 import { resolveReportSettings } from "@/lib/report-settings";
 import { loadHistoryIndex } from "@/lib/history-index";
-import { allRuleLists, applyRuleWords, listRecentNotUseful } from "@/lib/rule-words-store";
+import { allRuleLists, applyRuleWords, countNotUseful, listRecentNotUseful } from "@/lib/rule-words-store";
 import RuleWordsPanel from "@/components/admin/RuleWordsPanel";
 
 export default async function SourcesStation({
@@ -87,7 +87,7 @@ export default async function SourcesStation({
   const ruleWords = await applyRuleWords();
   // Headlines marked "Not useful" lately: hidden from the fetch list (a homepage keeps a story a few days).
   const notUseful = await listRecentNotUseful();
-  const notUsefulTotal = await prisma.newsFeedback.count().catch(() => 0);
+  const notUsefulTotal = await countNotUseful();
 
   // Harekar's own model — none trained yet (or no table yet) reads as not started.
   const [storyCount, modelRow] = await Promise.all([

@@ -196,9 +196,12 @@ export async function trainStoryModel(): Promise<StoryModel> {
   }));
 
   const fields = buildFields(stories);
-  const marked = await prisma.newsFeedback
-    .findMany({ where: { verdict: "notUseful" }, select: { title: true }, orderBy: { createdAt: "asc" } })
-    .catch(() => []);
+  let marked: { title: string }[] = [];
+  try {
+    marked = await prisma.newsFeedback.findMany({ where: { verdict: "notUseful" }, select: { title: true }, orderBy: { createdAt: "asc" } });
+  } catch {
+    // No table yet (before the migration): the filter waits.
+  }
   const relevance = buildRelevanceField(
     rows.map((r) => r.title),
     marked.map((m) => m.title),

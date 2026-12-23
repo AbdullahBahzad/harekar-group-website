@@ -13,9 +13,15 @@ export function ruleListKeys(): Set<string> {
   return new Set(allRuleLists().map((list) => list.key));
 }
 
+/** The saved changes; none (or no table yet, before the migration) reads as none. */
 export async function loadRuleWordEdits(): Promise<RuleWordEdits> {
-  const row = await prisma.ruleWords.findUnique({ where: { id: "default" } }).catch(() => null);
-  return cleanRuleWordEdits(row?.data, ruleListKeys());
+  try {
+    const row = await prisma.ruleWords.findUnique({ where: { id: "default" } });
+    return cleanRuleWordEdits(row?.data, ruleListKeys());
+  } catch (error) {
+    console.error("Could not load the word rules", error);
+    return {};
+  }
 }
 
 /** Hands the saved changes to the rules, before filing or fetching on the server. */
@@ -27,13 +33,24 @@ export async function applyRuleWords(): Promise<RuleWordEdits> {
 
 /** Headlines marked "Not useful" lately (URLs): a homepage keeps a story only a few days. */
 export async function listRecentNotUseful(days = 30): Promise<string[]> {
-  return prisma.newsFeedback
-    .findMany({
+  try {
+    const rows = await prisma.newsFeedback.findMany({
       where: { createdAt: { gte: new Date(Date.now() - days * 24 * 60 * 60 * 1000) } },
       select: { url: true },
       orderBy: { createdAt: "desc" },
       take: 3000,
-    })
-    .then((rows) => rows.map((row) => row.url))
-    .catch(() => []);
+    });
+    return rows.map((row) => row.url);
+  } catch {
+    return [];
+  }
+}
+
+/** How many headlines were ever marked "Not useful"; no table yet reads as none. */
+export async function countNotUseful(): Promise<number> {
+  try {
+    return await prisma.newsFeedback.count();
+  } catch {
+    return 0;
+  }
 }
