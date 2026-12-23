@@ -180,6 +180,13 @@ export type ReportNewsItem = {
    * `lib/rich-text.ts`). Editor only: every other reader uses `body`.
    */
   bodyHtml?: string | null;
+  /**
+   * The section the story was dragged into in the report editor; null or
+   * absent = the section its place decides (`report-order.ts`).
+   */
+  section?: ReportRegion | null;
+  /** Period reports: the day the story was reported (YYYY-MM-DD). */
+  day?: string | null;
 };
 
 /**
@@ -301,6 +308,8 @@ export type ConsoleReport = {
   /** The editor's formatted copy of `executiveSummary`; only the console's "Edit" loads it. */
   executiveSummaryHtml?: string | null;
   content: ReportContent;
+  /** The report editor's layout (`ReportLayout` in `report-design.ts`); only "Edit" loads it. */
+  layout?: unknown;
   createdAt: string;
   updatedAt: string;
   createdByName: string | null;

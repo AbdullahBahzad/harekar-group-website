@@ -1,10 +1,13 @@
 import type { Prisma, ReportEvent } from "@prisma/client";
+import { storableRich } from "@/lib/rich-text";
 import {
   EVENT_CLASSIFICATIONS,
   EVENT_SEVERITIES,
   GOVERNORATES,
   MANUAL_FIELDS,
   REGIONS,
+  REPORT_REGIONS,
+  type ReportRegion,
   type EventClassification,
   type EventSeverity,
   type EventPlace,
@@ -90,9 +93,26 @@ export function reportContentOf(row: {
   content: Prisma.JsonValue;
   events: ReportEvent[];
 }): ReportContent {
-  const stored = (row.content ?? {}) as { governorates?: GovernorateRiskEntry[] };
+  const stored = (row.content ?? {}) as {
+    governorates?: GovernorateRiskEntry[];
+    rich?: { bodies?: unknown };
+    layout?: { sections?: unknown };
+  };
+  // The report editor's formatted copies and section moves, so every reader
+  // (portal, PDF) shows the same bold/lists and the same numbering.
+  const bodies = Array.isArray(stored.rich?.bodies) ? stored.rich.bodies : [];
+  const sections = Array.isArray(stored.layout?.sections) ? stored.layout.sections : [];
   return {
-    items: row.events.map(eventToItem),
+    items: row.events.map((event, i) => {
+      const item = eventToItem(event);
+      const html = typeof bodies[i] === "string" ? storableRich(item.body, bodies[i] as string) : null;
+      const section = sections[i];
+      return {
+        ...item,
+        ...(html ? { bodyHtml: html } : {}),
+        ...(typeof section === "string" && (REPORT_REGIONS as readonly string[]).includes(section) ? { section: section as ReportRegion } : {}),
+      };
+    }),
     governorates: stored.governorates,
   };
 }

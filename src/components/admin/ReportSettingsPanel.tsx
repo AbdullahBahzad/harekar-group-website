@@ -5,13 +5,10 @@ import type { ReportLogoInfo } from "@/lib/report-logos";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import Panel from "@/components/admin/Panel";
-import { ReportLookEditor } from "@/components/admin/ReportLookEditor";
 import { resetReportSettings, saveReportSettings } from "@/app/[locale]/admin/sources/settings-actions";
 import {
   DEFAULT_REPORT_SETTINGS,
-  SECTION_KEYS,
   type ReportSettings,
-  type SectionSetting,
   type ThreatPair,
 } from "@/lib/report-settings";
 import { THREAT_LEVELS, type ThreatLevel } from "@/lib/report-shape";
@@ -93,6 +90,7 @@ export default function ReportSettingsPanel({
     >
       <div className="space-y-5 p-4">
         <p className="text-bone/55 text-xs leading-relaxed">{t("intro")}</p>
+        <p className="border-gold/40 text-gold-deep rounded-md border bg-[#fbf6e6] px-3 py-2 text-xs leading-relaxed">{t("movedToDesign")}</p>
         {open && (
           <>
             {/* Logos: the library and Harekar's default logo */}
@@ -103,11 +101,6 @@ export default function ReportSettingsPanel({
                 harekarLogoId={cfg.harekarLogoId}
                 onPickHarekar={(id) => set("harekarLogoId", id)}
               />
-            </Group>
-
-            {/* Look: colours, font, text size — every report PDF */}
-            <Group title={t("look.title")} hint={t("look.hint")}>
-              <ReportLookEditor value={cfg.style} onChange={(style) => set("style", style)} />
             </Group>
 
             {/* Cover photo */}
@@ -152,38 +145,6 @@ export default function ReportSettingsPanel({
                   </button>
                   <p className="text-bone/45 text-[11px]">{t("photo.hint")}</p>
                 </div>
-              </div>
-            </Group>
-
-            {/* Sections */}
-            <Group title={t("sections.title")} hint={t("sections.hint")}>
-              <div className="grid gap-4 md:grid-cols-2">
-                {(["standard", "assessment"] as const).map((style) => (
-                  <SectionList
-                    key={style}
-                    label={t(`sections.${style}`)}
-                    list={cfg.sections[style]}
-                    titles={cfg.titles}
-                    onChange={(list) => set("sections", { ...cfg.sections, [style]: list })}
-                    showLabel={t("sections.showIt")}
-                    upLabel={t("sections.up")}
-                    downLabel={t("sections.down")}
-                  />
-                ))}
-              </div>
-            </Group>
-
-            <Group title={t("titles")}>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {SECTION_KEYS.map((key) => (
-                  <Field key={key} label={DEFAULT_REPORT_SETTINGS.titles[key]}>
-                    <input
-                      value={cfg.titles[key]}
-                      onChange={(e) => set("titles", { ...cfg.titles, [key]: e.target.value })}
-                      className={input}
-                    />
-                  </Field>
-                ))}
               </div>
             </Group>
 
@@ -277,41 +238,8 @@ export default function ReportSettingsPanel({
               </div>
             </Group>
 
-            {/* Acronyms: which ones print */}
-            <Group title={t("acronyms.title")} hint={t("acronyms.hint")}>
-              <Field label={t("acronyms.print")}>
-                <select
-                  value={cfg.acronymsPrint}
-                  onChange={(e) => set("acronymsPrint", e.target.value === "used" ? "used" : "all")}
-                  className={`${input} cursor-pointer sm:max-w-sm`}
-                >
-                  <option value="all">{t("acronyms.all")}</option>
-                  <option value="used">{t("acronyms.used")}</option>
-                </select>
-              </Field>
-            </Group>
-
             {/* Contacts */}
             <Group title={t("contacts.title")} hint={t("contacts.hint")}>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Field label={t("contacts.emergency")}>
-                  <input
-                    dir="ltr"
-                    value={cfg.contacts.emergency}
-                    onChange={(e) => set("contacts", { ...cfg.contacts, emergency: e.target.value })}
-                    className={`${input} text-start`}
-                  />
-                </Field>
-                <Field label={t("contacts.emails")}>
-                  <textarea
-                    dir="ltr"
-                    value={cfg.contacts.emails}
-                    onChange={(e) => set("contacts", { ...cfg.contacts, emails: e.target.value })}
-                    className={`${area} min-h-14 text-start`}
-                    rows={2}
-                  />
-                </Field>
-              </div>
               <div className="mt-3 grid gap-3 md:grid-cols-3">
                 {cfg.contacts.offices.map((office, i) => (
                   <div key={i} className="border-bone/14 space-y-1.5 rounded-md border bg-white p-2">
@@ -362,7 +290,7 @@ export default function ReportSettingsPanel({
 
             <Group title={t("links.title")} hint={t("links.hint")}>
               <div className="flex flex-wrap gap-4">
-                {(["WEEKLY", "MONTHLY", "CUSTOM", "YEARLY"] as const).map((kind) => (
+                {(["WEEKLY", "MONTHLY", "SIXMONTH", "CUSTOM", "YEARLY"] as const).map((kind) => (
                   <label key={kind} className="flex cursor-pointer items-center gap-2 text-xs">
                     <input
                       type="checkbox"
@@ -433,57 +361,5 @@ function LevelSelect({ value, onChange }: { value: ThreatLevel; onChange: (value
         </option>
       ))}
     </select>
-  );
-}
-
-function SectionList({
-  label,
-  list,
-  titles,
-  onChange,
-  showLabel,
-  upLabel,
-  downLabel,
-}: {
-  label: string;
-  list: SectionSetting[];
-  titles: Record<string, string>;
-  onChange: (list: SectionSetting[]) => void;
-  showLabel: string;
-  upLabel: string;
-  downLabel: string;
-}) {
-  const move = (i: number, by: number) => {
-    const next = [...list];
-    const [item] = next.splice(i, 1);
-    next.splice(i + by, 0, item);
-    onChange(next);
-  };
-  return (
-    <div className="border-bone/14 rounded-md border bg-white p-2">
-      <p className="text-bone mb-1.5 text-[11px] font-semibold">{label}</p>
-      <ol className="space-y-1">
-        {list.map((section, i) => (
-          <li key={section.key} className="flex items-center gap-2 text-xs">
-            <span className="text-bone/45 w-5 text-end tabular-nums">{section.show ? `${list.slice(0, i + 1).filter((s) => s.show).length}.` : ""}</span>
-            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={section.show}
-                aria-label={showLabel}
-                onChange={(e) => onChange(list.map((s, k) => (k === i ? { ...s, show: e.target.checked } : s)))}
-              />
-              <span className={`truncate ${section.show ? "text-bone" : "text-bone/40 line-through"}`}>{titles[section.key]}</span>
-            </label>
-            <button type="button" className={small} disabled={i === 0} onClick={() => move(i, -1)} aria-label={upLabel}>
-              ↑
-            </button>
-            <button type="button" className={small} disabled={i === list.length - 1} onClick={() => move(i, 1)} aria-label={downLabel}>
-              ↓
-            </button>
-          </li>
-        ))}
-      </ol>
-    </div>
   );
 }

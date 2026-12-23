@@ -1439,7 +1439,8 @@
         "places": "Place",
         "autoFillEmpty": "Write the headline or the text first.",
         "autoFillChanged": "Updated: {fields}.",
-        "autoFillSame": "Checked: the text gives the same details, nothing changed."
+        "autoFillSame": "Checked: the text gives the same details, nothing changed.",
+        "autoFillNothing": "Nothing found: no event type, severity or place in the text. Nothing was changed."
       },
       "downloadWithSources": "PDF with sources",
       "downloadWithoutSources": "PDF without sources",
@@ -1475,7 +1476,274 @@
         "placeName": "Place name",
         "mapHint": "Click the map to place the selected pin",
         "addedByHand": "Added by hand",
-        "addedByHandHint": "Details marked with a dot were entered manually."
+        "addedByHandHint": "Details marked with a dot were entered manually.",
+        "openBelow": "{count, plural, one {# story} other {# stories}} open in the report editor below.",
+        "goToEditor": "Go to the report editor",
+        "views": {
+          "edit": "Edit",
+          "design": "Design",
+          "final": "Final report"
+        },
+        "design": "Design",
+        "undo": "Undo (Ctrl/Cmd+Z)",
+        "redo": "Redo (Ctrl/Cmd+Shift+Z)",
+        "withSources": "With sources",
+        "zoom": "Zoom",
+        "discard": "Discard",
+        "discardTitle": "Discard this report?",
+        "discardBody": "Everything changed since it was last saved will be lost.",
+        "discardConfirm": "Discard",
+        "keepEditing": "Keep editing",
+        "saving": "Saving…",
+        "loadFailed": "Could not load the designs. Reload the page.",
+        "uploading": "Uploading the picture…",
+        "pageNumber": "Page {n}",
+        "pages": {
+          "COVER": "Cover",
+          "custom": "Added page"
+        },
+        "pagesTitle": "Pages",
+        "pagesInDesign": "Page order and hiding are part of the design: change them in Design.",
+        "pagesSaved": "Saved with the design.",
+        "pageShow": "Print this page",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "removePage": "Remove page",
+        "newPageTitle": "NEW PAGE",
+        "customEmpty": "An empty page. Insert text, pictures, tables or a map, then drag them into place.",
+        "noStoriesHere": "No stories in this section.",
+        "addStory": "+ Add story",
+        "storiesInEditMode": "Stories are changed in Edit.",
+        "summaryNote": "The situation texts and security trends are added from Report settings.",
+        "fromSettings": "This page is printed from Report settings (wording, threat table, offices).",
+        "aorNote": "This page lists the client’s area of operations; it prints when a client is chosen.",
+        "sections": {
+          "KURDISTAN_REGION": "Kurdistan Region of Iraq",
+          "IRAQ_NORTH": "Iraq North",
+          "IRAQ_WIDE": "Iraq Wide"
+        },
+        "matrixGroups": {
+          "KRI": "Kurdistan Region of Iraq",
+          "NORTHERN": "Northern Iraq",
+          "BAGHDAD": "Baghdad",
+          "CENTRAL": "Central Iraq",
+          "SOUTHERN": "Southern Iraq"
+        },
+        "matrix": {
+          "hide": "Hide",
+          "show": "Show",
+          "hidden": "hidden"
+        },
+        "map": {
+          "count": "{located} of {total} stories have a location",
+          "event": "Event",
+          "location": "Location",
+          "severity": "Severity"
+        },
+        "story": {
+          "drag": "Drag to another place or section",
+          "scope": "Section",
+          "auto": "By its place",
+          "details": "Details",
+          "delete": "Delete",
+          "noLocation": "No location – add a place in Details",
+          "titlePlaceholder": "Headline"
+        },
+        "cover": {
+          "title": "Cover title",
+          "resetTitle": "Use the design’s title",
+          "addClientLogo": "+ Client logo",
+          "removeClientLogo": "Remove",
+          "uploadLogo": "Upload a logo…",
+          "replacePhoto": "Replace photo (drop or click)",
+          "summary": "EXECUTIVE SUMMARY",
+          "northThreat": "North Iraq threat level",
+          "fromMatrix": "From the matrix"
+        },
+        "acronyms": {
+          "note": "{count} acronyms in the list (change them in the Acronyms panel).",
+          "onCover": "In this design the acronyms print on the cover.",
+          "print": "Print",
+          "asDesign": "As the design",
+          "all": "All acronyms",
+          "used": "Only those used in the stories",
+          "contact": "Contact block"
+        },
+        "insert": {
+          "title": "Insert",
+          "designOnly": "Only in Design mode",
+          "editOnly": "Only in Edit mode",
+          "hintEdit": "Goes on: {page}. Click a page to choose it. Pictures can also be dropped or pasted.",
+          "hintDesign": "Goes on: {page}, for every report made with this design."
+        },
+        "element": {
+          "types": {
+            "text": "Text box",
+            "image": "Image",
+            "table": "Table",
+            "divider": "Divider",
+            "callout": "Callout",
+            "story": "Story",
+            "map": "Map",
+            "pagebreak": "Page break",
+            "page": "Page"
+          },
+          "noImage": "No picture yet",
+          "lock": "Lock",
+          "lockedHint": "Locked: unlock it in the panel to move it",
+          "resize": "Resize",
+          "tone": "Colour",
+          "tones": {
+            "gold": "Gold",
+            "blue": "Blue",
+            "red": "Red",
+            "grey": "Grey"
+          },
+          "color": "Colour",
+          "colors": {
+            "gold": "Gold",
+            "black": "Black"
+          },
+          "mapKind": "Map",
+          "mapEvent": "Event map (all stories)",
+          "mapGovernorate": "One governorate",
+          "layer": "Layer",
+          "back": "Back",
+          "forward": "Forward",
+          "anchor": "Position",
+          "anchorStart": "Top of the page",
+          "anchorStory": "After story {n}",
+          "anchorEnd": "End of the page",
+          "width": "Width: {n}%",
+          "height": "Height (pt)",
+          "align": "Align",
+          "alignLeft": "Left",
+          "alignCenter": "Centre",
+          "alignRight": "Right",
+          "delete": "Delete element",
+          "governorate": "Governorate"
+        },
+        "image": {
+          "upload": "Upload a picture (click, drop or paste)",
+          "replace": "Replace the picture",
+          "uploading": "Uploading…",
+          "hint": "JPG, PNG, WebP or SVG, up to 10 MB.",
+          "fit": "Fit",
+          "fitContain": "Fit (whole picture)",
+          "fitCover": "Fill (cut to the box)",
+          "crop": "Crop",
+          "sides": {
+            "left": "Left",
+            "top": "Top",
+            "right": "Right",
+            "bottom": "Bottom"
+          },
+          "caption": "Caption",
+          "alt": "Alt text (describes the picture)",
+          "errors": {
+            "type": "Use a JPG, PNG, WebP or SVG picture.",
+            "size": "The picture is larger than 10 MB.",
+            "failed": "Could not upload the picture."
+          }
+        },
+        "table": {
+          "addRow": "+ Row",
+          "removeRow": "− Row",
+          "addColumn": "+ Column",
+          "removeColumn": "− Column",
+          "header": "Header row"
+        },
+        "final": {
+          "refresh": "Refresh",
+          "rendering": "Making the PDF…",
+          "download": "Download this PDF",
+          "note": "Exactly the PDF that is downloaded, emailed and shown in the portal.",
+          "failed": "Could not make the PDF. Check the report and try again."
+        },
+        "tips": {
+          "title": "Tips",
+          "cover": "Click any cover field to change it: title, threat levels, weather, summary, photo, client logo.",
+          "stories": "Hover a story for its toolbar: drag it to another section, open Details for places, or delete it.",
+          "images": "Drop or paste a picture onto a page to add it.",
+          "final": "Final report shows the real PDF."
+        },
+        "designGroups": {
+          "gallery": "Designs",
+          "look": "Look and colours",
+          "cover": "Cover",
+          "contacts": "Emergency and contacts"
+        },
+        "threatColors": "Threat level colours",
+        "dark": "Dark bars",
+        "accent": "Accent",
+        "harekarLogo": "Harekar logo",
+        "originalLogo": "Original logo",
+        "coverPhoto": "Cover photo",
+        "useSettingsPhoto": "Use the photo from Report settings",
+        "emergencyLine": "Emergency line",
+        "emergencyEmail": "Emergency email (one per line)",
+        "kinds": {
+          "DAILY": "Daily",
+          "WEEKLY": "Weekly",
+          "MONTHLY": "Monthly",
+          "SIXMONTH": "Six-month",
+          "YEARLY": "Yearly",
+          "CUSTOM": "Custom dates"
+        },
+        "presets": {
+          "unsaved": "Design changed, not saved",
+          "oldVersion": "This report uses version {version} of its design; the design is now at version {latest}.",
+          "useLatest": "Use the latest version",
+          "adminOnly": "Only full admins can change designs. You can pick one for this report.",
+          "default": "Default design",
+          "save": "Save",
+          "saveAs": "Save as new",
+          "setDefault": "Set as default",
+          "delete": "Delete",
+          "cannotDeleteDefault": "The default design cannot be deleted",
+          "confirmDelete": "Delete the design “{name}”? Reports made with it keep their look.",
+          "namePlaceholder": "Name (for save as new, rename, duplicate, new)",
+          "rename": "Rename",
+          "duplicate": "Duplicate to",
+          "fromDefault": "Copy of the default",
+          "blankClassic": "Blank Classic",
+          "blankCommand": "Blank Design A — Command",
+          "new": "New design",
+          "versionNote": "Every save is a new version. Saved reports keep the version they were made with.",
+          "errors": {
+            "name": "Enter a name first.",
+            "default": "The default design cannot be deleted.",
+            "missing": "That design no longer exists.",
+            "failed": "Could not change the design. Please try again."
+          },
+          "done": {
+            "save": "Design saved.",
+            "saveAs": "Saved as a new design.",
+            "setDefault": "Now the default design.",
+            "rename": "Renamed.",
+            "delete": "Design deleted.",
+            "duplicate": "Design copied.",
+            "new": "New design made."
+          }
+        },
+        "periodTitle": "Period report",
+        "periodIntro": "Weekly, monthly, six-month, yearly and custom-dates reports in the report editor. Stories, threat levels and the matrix are pre-filled from the Daily reports; publish to make downloads, the portal and emails print this version.",
+        "backToReports": "Back to reports",
+        "badPeriod": "Choose a valid period.",
+        "kind": "Report",
+        "from": "From",
+        "to": "To",
+        "client": "Client",
+        "allClients": "All clients",
+        "publish": "Publish",
+        "updatePublished": "Update published report",
+        "periodPublished": "A published version of this report is open.",
+        "periodFromDailies": "Made from the Daily reports: {count, plural, one {# story} other {# stories}}. Not published yet.",
+        "unpublish": "Unpublish",
+        "unpublishConfirm": "Unpublish this report? Its period will print from the Daily reports again.",
+        "periodSaved": "Published.",
+        "periodSaveFailed": "Could not publish the report. Please try again.",
+        "summaryLabel": "Summary:"
       },
       "editReport": "Edit",
       "editingNotice": "Editing a saved report of {date}. Saving updates this report only; other reports of the same day stay as they are.",
@@ -1591,7 +1859,8 @@
           "WEEKLY": "Weekly",
           "MONTHLY": "Monthly",
           "CUSTOM": "Six-week (custom dates)",
-          "YEARLY": "Yearly"
+          "YEARLY": "Yearly",
+          "SIXMONTH": "Six-month"
         },
         "footer": "Footer on every page",
         "save": "Save as default",
@@ -1619,7 +1888,8 @@
           "print": "What to print",
           "all": "All acronyms",
           "used": "Only the ones used in the report's stories"
-        }
+        },
+        "movedToDesign": "The look, Harekar logo, page order and titles, emergency lines and which acronyms print are now part of each report design: open a report and use Design in the report editor."
       },
       "export": {
         "title": "Export",
@@ -1628,7 +1898,8 @@
           "WEEKLY": "Week (Sat–Fri)",
           "MONTHLY": "Month",
           "YEARLY": "Year",
-          "CUSTOM": "Custom dates"
+          "CUSTOM": "Custom dates",
+          "SIXMONTH": "Six months (Jan–Jun / Jul–Dec)"
         },
         "anyDay": "Any day in the period",
         "from": "From",
@@ -1654,7 +1925,9 @@
         "clearShort": "Clear",
         "undo": "Undo",
         "redo": "Redo",
-        "editorOnly": "Formatting is kept here when you reopen the report. The PDF and portal show plain text."
+        "editorOnly": "Bold, italic, underline, highlight and lists are kept in the PDF and the portal.",
+        "bullets": "Bulleted list",
+        "numbers": "Numbered list"
       },
       "look": {
         "font": "Font",
@@ -1758,7 +2031,8 @@
           "missing": "This acronym was deleted meanwhile.",
           "failed": "Could not save. Try again."
         }
-      }
+      },
+      "storyIncomplete": "Every story needs a headline and text before saving."
     },
     "emailing": {
       "title": "Client emailing",
@@ -2230,7 +2504,9 @@
         "yearly": "Yearly Security Report",
         "yearlyNote": "same style as the six-week file",
         "custom": "Security Report Risk Assessment",
-        "customNote": "same style as the six-week file"
+        "customNote": "same style as the six-week file",
+        "sixMonth": "Six-Month Security Report",
+        "sixMonthNote": "same style as the six-week file"
       },
       "empty": "No reports yet.",
       "noReportsThatDay": "No reports were made on this day.",
@@ -2282,7 +2558,9 @@
         "same": "Same for admin and client.",
         "noDaily": "No Daily Security Report was made on this day.",
         "badDates": "Choose valid dates (at most about a year apart).",
-        "whichDaily": "Which Daily report"
+        "whichDaily": "Which Daily report",
+        "sixMonth": "six-month report",
+        "openEditor": "Open in report editor"
       }
     },
     "categories": {

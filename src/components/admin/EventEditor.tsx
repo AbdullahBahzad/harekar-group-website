@@ -185,6 +185,12 @@ export default function EventEditor({
             }
             // Refile from the words; what this sets is automatic again.
             const { region, ...filing } = autoFile(item.title, item.body);
+            // Nothing recognised in the words: say so, and keep what is there.
+            if (!filing.classification && !filing.severity && (filing.places ?? []).length === 0 && !filing.area) {
+              setAutoFillNote(t("filing.autoFillNothing"));
+              setTimeout(() => setAutoFillNote(null), 6000);
+              return;
+            }
             // Say what changed — before, a click that found the same answers
             // looked like a button that did nothing (brief, 22 Dec 2026).
             const changed: string[] = [];

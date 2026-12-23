@@ -7,18 +7,18 @@ import { useFormStatus } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { formatDate } from "@/lib/admin-format";
 import Panel from "@/components/admin/Panel";
-import EventEditor from "@/components/admin/EventEditor";
 import HistoryBrowser from "@/components/news/HistoryBrowser";
 import CleanStoriesButton from "@/components/admin/CleanStoriesButton";
-import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { DEFAULT_REPORT_STYLE, type ReportStyle } from "@/lib/report-style";
-import { richOrPlain } from "@/lib/rich-text";
 import { reportToday } from "@/lib/report-day";
 import { publishWarnings, type PublishWarning } from "@/lib/report-checks";
 import { loadConsoleReport } from "@/app/[locale]/admin/sources/history-actions";
 import type { HistoryEntry } from "@/lib/history-index";
 import type { PeriodKind } from "@/lib/report-periods";
 import HeadlineBrowser from "@/components/admin/HeadlineBrowser";
+import ReportEditor from "@/components/report-editor/ReportEditor";
+import { emptyDraft, fullMatrix, type ReportDraft } from "@/lib/report-draft";
+import { resolveLayout } from "@/lib/report-design";
 
 // Leaflet touches `window` at import time.
 import { Link } from "@/i18n/navigation";
@@ -46,21 +46,12 @@ import {
  * everything but the callable reference from the client bundle no matter
  * what that action's own module imports internally.
  */
-import {
-  REGIONS,
-  THREAT_LEVELS,
-  RISK_TRENDS,
-  GOVERNORATES,
-  REGION_GROUPS,
-} from "@/lib/report-shape";
+import { REGIONS, GOVERNORATES } from "@/lib/report-shape";
 import { inIraq, placesOf } from "@/lib/report-geo";
 import type {
   ConsoleReport,
   Region,
   ReportNewsItem,
-  ThreatLevel,
-  RiskTrend,
-  GovernorateKey,
 } from "@/lib/report-shape";
 
 // Re-exported so existing importers of this component keep working; the type
@@ -81,9 +72,6 @@ function today() {
   return reportToday();
 }
 
-/** The political-situation choices (brief, 22 Dec 2026); anything else is "Other…". */
-const POLITICAL_OPTIONS = ["Stable", "Acceptable", "Tense", "Unstable"] as const;
-
 function newRow(region: Region = "KURDISTAN"): SourceRow {
   return { key: crypto.randomUUID(), url: "", notes: "", region };
 }
@@ -97,7 +85,7 @@ function newRow(region: Region = "KURDISTAN"): SourceRow {
  * separate, explicit act.
  */
 const NO_LEARNED: LearnedTerm[] = [];
-const DEFAULT_LINKS: Record<PeriodKind, boolean> = { WEEKLY: false, MONTHLY: true, YEARLY: true, CUSTOM: true };
+const DEFAULT_LINKS: Record<PeriodKind, boolean> = { WEEKLY: false, MONTHLY: true, SIXMONTH: true, YEARLY: true, CUSTOM: true };
 
 export default function ReportConsole({
   reports = [],
@@ -112,6 +100,7 @@ export default function ReportConsole({
   sourceLinks = DEFAULT_LINKS,
   defaultLook = DEFAULT_REPORT_STYLE,
   reportLogos = [],
+  acronymCount = 0,
 }: {
   reports: ConsoleReport[];
   canGenerate: boolean;
@@ -131,13 +120,25 @@ export default function ReportConsole({
   defaultLook?: ReportStyle;
   /** The report logo library — see `report-logos.ts`. */
   reportLogos?: ReportLogoInfo[];
+  /** How many acronyms the list has, for the editor's acronyms page. */
+  acronymCount?: number;
 }) {
   // The browser files headlines too (the fetch list, "Auto-fill"), with the same lessons as the server.
   setLearned(learned);
   const t = useTranslations("admin");
   const locale = useLocale();
   const [sources, setSources] = useState<SourceRow[]>([newRow()]);
-  const [draftItems, setDraftItems] = useState<ReportNewsItem[] | null>(null);
+  /** The report being made or edited, as the report editor holds it; null = none open. */
+  const [draft, setDraft] = useState<ReportDraft | null>(null);
+  const draftItems = draft?.items ?? null;
+  /** The stories of the open report; a first story opens a new report dated today. */
+  function setDraftItems(next: ReportNewsItem[] | null | ((items: ReportNewsItem[] | null) => ReportNewsItem[] | null)) {
+    setDraft((d) => {
+      const items = typeof next === "function" ? next(d?.items ?? null) : next;
+      if (!items) return null;
+      return { ...(d ?? emptyDraft("DAILY", today())), items };
+    });
+  }
   /*
    * A key under `admin`, not the raw `Error.message`. Next redacts
    * server-action errors before they reach the browser in production, so the
@@ -193,35 +194,6 @@ export default function ReportConsole({
   const [newSourceUrl, setNewSourceUrl] = useState("");
   const [newSourceRegion, setNewSourceRegion] = useState<Region>("IRAQ");
   const [isManagingSources, startManageSourcesTransition] = useTransition();
-
-  const [date, setDate] = useState(today());
-  const [kurdistanThreat, setKurdistanThreat] =
-    useState<ThreatLevel>("MODERATE");
-  const [iraqThreat, setIraqThreat] = useState<ThreatLevel>("HIGH");
-  const [politicalKurdistan, setPoliticalKurdistan] = useState("Stable");
-  const [politicalIraq, setPoliticalIraq] = useState("Acceptable");
-  const [weather, setWeather] = useState("");
-  const [executiveSummary, setExecutiveSummary] = useState("");
-  /** The review editor's formatted copy of the summary; `executiveSummary` stays its plain text. */
-  const [executiveSummaryHtml, setExecutiveSummaryHtml] = useState("");
-
-  type GovernorateRow = { risk: ThreatLevel; trend: RiskTrend; driver: string };
-  const [governorateMatrix, setGovernorateMatrix] = useState<
-    Record<GovernorateKey, GovernorateRow>
-  >(() =>
-    Object.fromEntries(
-      GOVERNORATES.map(({ key }) => [
-        key,
-        { risk: "MODERATE", trend: "STABLE", driver: "" },
-      ]),
-    ) as Record<GovernorateKey, GovernorateRow>,
-  );
-  function updateGovernorate(key: GovernorateKey, patch: Partial<GovernorateRow>) {
-    setGovernorateMatrix((matrix) => ({
-      ...matrix,
-      [key]: { ...matrix[key], ...patch },
-    }));
-  }
 
   function updateSource(key: string, patch: Partial<SourceRow>) {
     setSources((rows) =>
@@ -447,31 +419,28 @@ export default function ReportConsole({
     ]);
   }
 
-  function updateDraftItem(index: number, patch: Partial<ReportNewsItem>) {
-    setDraftItems((items) =>
-      items
-        ? items.map((item, i) => (i === index ? { ...item, ...patch } : item))
-        : items,
-    );
-  }
-
   function handleSave() {
-    if (!draftItems || draftItems.length === 0) return;
+    if (!draft || draft.items.length === 0) return;
     setErrorKey(null);
+    const date = draft.date;
 
     if (date > today()) {
       setErrorKey("reports.futureDate");
       return;
     }
-
+    // A story needs a headline and text; the server refuses one without.
+    if (draft.items.some((item) => !item.title.trim() || !item.body.trim())) {
+      setErrorKey("reports.storyIncomplete");
+      return;
+    }
     // Every event is filed under one of the report's five sections.
-    if (draftItems.some((item) => !item.category)) {
+    if (draft.items.some((item) => !item.category)) {
       setErrorKey("reports.categoryRequired");
       return;
     }
     // A map pin needs both coordinates, inside Iraq — the server refuses
     // anything else, so say which problem it is rather than "Save failed".
-    const badPin = draftItems.some((item) =>
+    const badPin = draft.items.some((item) =>
       placesOf(item).some((place) => {
         const hasLat = place.latitude != null;
         const hasLng = place.longitude != null;
@@ -489,22 +458,22 @@ export default function ReportConsole({
     const formData = new FormData();
     formData.set("date", date);
     if (editingId) formData.set("reportId", editingId);
-    formData.set("kurdistanThreat", kurdistanThreat);
-    formData.set("iraqThreat", iraqThreat);
-    formData.set("politicalKurdistan", politicalKurdistan);
-    formData.set("politicalIraq", politicalIraq);
-    formData.set("weather", weather);
-    formData.set("executiveSummary", executiveSummary);
-    formData.set("executiveSummaryHtml", executiveSummaryHtml);
+    formData.set("kurdistanThreat", draft.kurdistanThreat);
+    formData.set("iraqThreat", draft.iraqThreat);
+    formData.set("politicalKurdistan", draft.politicalKurdistan);
+    formData.set("politicalIraq", draft.politicalIraq);
+    formData.set("weather", draft.weather);
+    formData.set("executiveSummary", draft.summary);
+    formData.set("executiveSummaryHtml", draft.summaryHtml);
     // Always all 19, in `GOVERNORATES` order — position is how the action
     // matches each value back to its governorate; see `readGovernorateMatrix`.
     for (const { key } of GOVERNORATES) {
-      const row = governorateMatrix[key];
+      const row = draft.governorates.find((g) => g.governorate === key)!;
       formData.append("govRisk", row.risk);
       formData.append("govTrend", row.trend);
       formData.append("govDriver", row.driver);
     }
-    for (const item of draftItems) {
+    for (const item of draft.items) {
       formData.append("finalTitle", item.title);
       formData.append("finalBody", item.body);
       formData.append("finalBodyHtml", item.bodyHtml ?? "");
@@ -522,6 +491,8 @@ export default function ReportConsole({
       formData.append("finalPlaces", JSON.stringify(placesOf(item)));
       formData.append("finalManual", JSON.stringify(item.manual ?? []));
     }
+    // The editor's layout: the preset version, cover choices, elements, hidden rows, and each story's section.
+    formData.set("layout", JSON.stringify({ ...draft.layout, sections: draft.items.map((item) => item.section ?? null) }));
 
     startTransition(async () => {
       try {
@@ -535,7 +506,7 @@ export default function ReportConsole({
           setErrorKey("reports.editMissing");
           return;
         }
-        setDraftItems(null);
+        setDraft(null);
         setEditingDate(null);
         setEditingId(null);
         setSources([newRow()]);
@@ -547,30 +518,26 @@ export default function ReportConsole({
     });
   }
 
-  /** Loads a saved report into the review panel, to change and save over itself. */
+  /** Loads a saved report into the report editor, to change and save over itself. */
   function handleEdit(report: ConsoleReport) {
     setErrorKey(null);
     const day = report.date.slice(0, 10);
     setEditingDate(day);
     setEditingId(report.id);
-    setDate(day);
-    setKurdistanThreat(report.kurdistanThreat);
-    setIraqThreat(report.iraqThreat);
-    setPoliticalKurdistan(report.politicalKurdistan ?? "");
-    setPoliticalIraq(report.politicalIraq ?? "");
-    setWeather(report.weather ?? "");
-    setExecutiveSummary(report.executiveSummary ?? "");
-    setExecutiveSummaryHtml(richOrPlain(report.executiveSummary ?? "", report.executiveSummaryHtml));
-    const saved = new Map((report.content.governorates ?? []).map((row) => [row.governorate, row]));
-    setGovernorateMatrix(
-      Object.fromEntries(
-        GOVERNORATES.map(({ key }) => {
-          const row = saved.get(key);
-          return [key, row ? { risk: row.risk, trend: row.trend, driver: row.driver } : { risk: "MODERATE", trend: "STABLE", driver: "" }];
-        }),
-      ) as Record<GovernorateKey, GovernorateRow>,
-    );
-    setDraftItems(report.content.items.map((item) => ({ ...item, places: placesOf(item) })));
+    const layout = resolveLayout(report.layout);
+    setDraft({
+      ...emptyDraft("DAILY", day),
+      kurdistanThreat: report.kurdistanThreat,
+      iraqThreat: report.iraqThreat,
+      politicalKurdistan: report.politicalKurdistan ?? "",
+      politicalIraq: report.politicalIraq ?? "",
+      weather: report.weather ?? "",
+      summary: report.executiveSummary ?? "",
+      summaryHtml: report.executiveSummaryHtml ?? "",
+      governorates: fullMatrix(report.content.governorates),
+      items: report.content.items.map((item, i) => ({ ...item, places: placesOf(item), section: layout.sections[i] ?? null })),
+      layout,
+    });
     document.getElementById("report-review")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -916,263 +883,12 @@ export default function ReportConsole({
           </div>
         </Panel>
 
-        {/* ---- draft review ------------------------------------------------ */}
+        {/* ---- the report being made ------------------------------------------- */}
         <Panel label={t("reports.review")}>
-          <div id="report-review" className="scroll-mt-24 space-y-4 p-5">
-            {draftItems && editingDate && (
-              <p className="border-gold/50 text-gold-deep rounded-md border bg-[#fbf6e6] px-3 py-2 text-xs">
-                {t("reports.editingNotice", {
-                  date: formatDate(new Date(`${editingDate}T00:00:00Z`), locale, {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                    timeZone: "UTC",
-                  }),
-                })}
-              </p>
-            )}
-            {!draftItems && (
-              <div className="space-y-3">
-                <p className="text-bone/50 text-sm">
-                  {t("reports.reviewEmpty")}
-                </p>
-                <button
-                  type="button"
-                  onClick={handleAddManualItem}
-                  className="border-bone/26 text-bone/70 hover:border-gold hover:text-gold-deep cursor-pointer border px-4 py-2 text-xs transition-colors"
-                >
-                  {t("reports.addManualItem")}
-                </button>
-              </div>
-            )}
-
-            {draftItems && (
+          <div className="space-y-3 p-5">
+            {!draft ? (
               <>
-                <div className="grid grid-cols-2 gap-3">
-                  <Field label={t("reports.date")}>
-                    <input
-                      type="date"
-                      value={date}
-                      max={today()}
-                      onChange={(e) => setDate(e.target.value)}
-                      className="border-bone/16 bg-white text-bone focus:border-gold w-full border px-3 py-2 text-sm outline-none transition-colors"
-                    />
-                  </Field>
-                  <Field label={t("reports.weather")}>
-                    <input
-                      value={weather}
-                      onChange={(e) => setWeather(e.target.value)}
-                      placeholder={t("reports.weatherPlaceholder")}
-                      className="border-bone/16 bg-white text-bone focus:border-gold w-full border px-3 py-2 text-sm outline-none transition-colors"
-                    />
-                  </Field>
-                  <Field label={t("reports.kurdistanThreat")}>
-                    <select
-                      value={kurdistanThreat}
-                      onChange={(e) =>
-                        setKurdistanThreat(e.target.value as ThreatLevel)
-                      }
-                      className="border-bone/16 bg-white text-bone focus:border-gold w-full cursor-pointer border px-3 py-2 text-xs outline-none"
-                    >
-                      {THREAT_LEVELS.map((level) => (
-                        <option key={level} value={level}>
-                          {t(`reports.threat.${level}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label={t("reports.iraqThreat")}>
-                    <select
-                      value={iraqThreat}
-                      onChange={(e) =>
-                        setIraqThreat(e.target.value as ThreatLevel)
-                      }
-                      className="border-bone/16 bg-white text-bone focus:border-gold w-full cursor-pointer border px-3 py-2 text-xs outline-none"
-                    >
-                      {THREAT_LEVELS.map((level) => (
-                        <option key={level} value={level}>
-                          {t(`reports.threat.${level}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label={t("reports.politicalKurdistan")}>
-                    <PoliticalSelect value={politicalKurdistan} onChange={setPoliticalKurdistan} />
-                  </Field>
-                  <Field label={t("reports.politicalIraq")}>
-                    <PoliticalSelect value={politicalIraq} onChange={setPoliticalIraq} />
-                  </Field>
-                </div>
-
-                <Field label={t("reports.executiveSummary")}>
-                  <RichTextEditor
-                    value={richOrPlain(executiveSummary, executiveSummaryHtml)}
-                    onChange={(html, plain) => {
-                      setExecutiveSummaryHtml(html);
-                      setExecutiveSummary(plain);
-                    }}
-                    placeholder={t("reports.executiveSummaryPlaceholder")}
-                    ariaLabel={t("reports.executiveSummary")}
-                  />
-                  <p className="text-bone/45 mt-1.5 text-xs">
-                    {t("reports.executiveSummaryHint")}
-                  </p>
-                </Field>
-
-                {/*
-                 * Collapsed by default, same reasoning as the intelligence
-                 * console's "Incident details": every field here is optional
-                 * and most of the console's other work does not touch it, so
-                 * it should not push the items an analyst edits every day
-                 * further down the page.
-                 */}
-                <details className="border-bone/12 border-t pt-4">
-                  <summary className="text-bone/55 hover:text-bone cursor-pointer text-xs select-none">
-                    {t("reports.governorateMatrix")}
-                  </summary>
-
-                  <div className="mt-4 space-y-5">
-                    {REGION_GROUPS.map((group) => (
-                      <div key={group} className="space-y-2">
-                        <h4 className="text-gold-deep/78 text-xs font-medium tracking-wide uppercase">
-                          {t(`reports.regionGroups.${group}`)}
-                        </h4>
-                        <div className="space-y-2">
-                          {GOVERNORATES.filter((g) => g.group === group).map(
-                            ({ key }) => {
-                              const row = governorateMatrix[key];
-                              return (
-                                <div
-                                  key={key}
-                                  className="border-bone/12 space-y-2 border p-2.5"
-                                >
-                                  <div className="grid grid-cols-[1fr_auto_auto] items-center gap-2">
-                                    <span className="text-bone/78 text-sm">
-                                      {t(`reports.governorateNames.${key}`)}
-                                    </span>
-                                    <select
-                                      value={row.risk}
-                                      onChange={(e) =>
-                                        updateGovernorate(key, {
-                                          risk: e.target.value as ThreatLevel,
-                                        })
-                                      }
-                                      className="border-bone/16 bg-white text-bone focus:border-gold min-h-9 cursor-pointer border px-2 text-xs outline-none"
-                                    >
-                                      {THREAT_LEVELS.map((level) => (
-                                        <option key={level} value={level}>
-                                          {t(`reports.threat.${level}`)}
-                                        </option>
-                                      ))}
-                                    </select>
-                                    <select
-                                      value={row.trend}
-                                      onChange={(e) =>
-                                        updateGovernorate(key, {
-                                          trend: e.target.value as RiskTrend,
-                                        })
-                                      }
-                                      className="border-bone/16 bg-white text-bone focus:border-gold min-h-9 cursor-pointer border px-2 text-xs outline-none"
-                                    >
-                                      {RISK_TRENDS.map((trend) => (
-                                        <option key={trend} value={trend}>
-                                          {{ RISING: "↑", STABLE: "→", EASING: "↓" }[trend]} {t(`reports.trend.${trend}`)}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                  <input
-                                    value={row.driver}
-                                    onChange={(e) =>
-                                      updateGovernorate(key, {
-                                        driver: e.target.value,
-                                      })
-                                    }
-                                    placeholder={t(
-                                      "reports.governorateDriverPlaceholder",
-                                    )}
-                                    className="border-bone/16 bg-white text-bone focus:border-gold w-full border px-2.5 py-1.5 text-xs outline-none transition-colors"
-                                  />
-                                </div>
-                              );
-                            },
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </details>
-
-                <div className="border-bone/12 space-y-3 border-t pt-4">
-                  <p className="text-bone/45 text-xs">{t("reports.textEditor.editorOnly")}</p>
-                  {draftItems.map((item, i) => (
-                    <div
-                      key={i}
-                      className="border-bone/14 space-y-2 border p-3"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="text-bone/45 text-[11px] font-medium tabular-nums">
-                          {t("reports.checks.storyNumber", { n: i + 1 })}
-                        </span>
-                        {/* `min-h-11` rather than `py-1`: this is an
-                            interactive control, so it carries the same 44px
-                            touch target as every other one in the console. */}
-                        <select
-                          value={item.region}
-                          onChange={(e) =>
-                            updateDraftItem(i, {
-                              region: e.target.value as Region,
-                            })
-                          }
-                          className="border-bone/16 bg-white text-gold-deep/78 focus:border-gold min-h-11 cursor-pointer border px-2 text-xs outline-none"
-                        >
-                          {REGIONS.map((region) => (
-                            <option key={region} value={region}>
-                              {t(`reports.regions.${region}`)}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDraftItems((items) =>
-                              items
-                                ? items.filter((_, idx) => idx !== i)
-                                : items,
-                            )
-                          }
-                          className="text-bone/56 hover:text-status-critical ms-auto flex min-h-11 cursor-pointer items-center text-xs transition-colors"
-                        >
-                          {t("common.remove")}
-                        </button>
-                      </div>
-                      <input
-                        value={item.title}
-                        onChange={(e) =>
-                          updateDraftItem(i, { title: e.target.value })
-                        }
-                        className="border-bone/16 bg-white text-bone focus:border-gold w-full border px-3 py-2 text-sm font-semibold outline-none transition-colors"
-                      />
-                      <RichTextEditor
-                        value={richOrPlain(item.body, item.bodyHtml)}
-                        onChange={(html, plain) =>
-                          updateDraftItem(i, { body: plain, bodyHtml: html })
-                        }
-                        ariaLabel={item.title}
-                      />
-                      {item.url && (
-                        <p dir="ltr" className="text-bone/56 truncate text-start text-xs">
-                          {item.url}
-                        </p>
-                      )}
-                      <EventEditor
-                        item={item}
-                        onChange={(patch) => updateDraftItem(i, patch)}
-                      />
-                    </div>
-                  ))}
-                </div>
-
+                <p className="text-bone/50 text-sm">{t("reports.reviewEmpty")}</p>
                 <button
                   type="button"
                   onClick={handleAddManualItem}
@@ -1180,46 +896,66 @@ export default function ReportConsole({
                 >
                   {t("reports.addManualItem")}
                 </button>
-
-                <PublishChecks
-                  warnings={publishWarnings({
-                    weather,
-                    summary: executiveSummary,
-                    items: draftItems,
-                    date,
-                    recent: reports,
-                    editingId,
-                  })}
-                />
-
-                <div className="border-bone/16 flex gap-2 border-t pt-4">
-                  <button
-                    type="button"
-                    onClick={handleSave}
-                    disabled={isPending || !canGenerate}
-                    className="bg-gold text-ink hover:bg-gold-bright cursor-pointer px-5 py-2 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {isPending
-                      ? t("common.saving")
-                      : t("reports.saveReport")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDraftItems(null);
-                      setEditingDate(null);
-                      setEditingId(null);
-                    }}
-                    className="border-bone/26 text-bone/70 hover:border-gold hover:text-gold-deep cursor-pointer border px-4 py-2 text-xs transition-colors"
-                  >
-                    {t("reports.discard")}
-                  </button>
-                </div>
+              </>
+            ) : (
+              <>
+                <p className="text-bone/70 text-sm">{t("reports.editor.openBelow", { count: draft.items.length })}</p>
+                <a href="#report-review" className="text-gold-deep text-xs underline">
+                  {t("reports.editor.goToEditor")}
+                </a>
               </>
             )}
           </div>
         </Panel>
       </div>
+
+      {/* ---- the report editor (replaces "Review & publish") ------------------------ */}
+      {draft && (
+        <div id="report-review" className="scroll-mt-4">
+          <ReportEditor
+            draft={draft}
+            onChange={setDraft}
+            onSave={handleSave}
+            onDiscard={() => {
+              setDraft(null);
+              setEditingDate(null);
+              setEditingId(null);
+            }}
+            saving={isPending}
+            canSave={canGenerate && draft.items.length > 0}
+            saveLabel={t("reports.saveReport")}
+            clients={clients}
+            logos={reportLogos}
+            acronymCount={acronymCount}
+            notice={
+              editingDate ? (
+                <p className="border-gold/50 text-gold-deep rounded-md border bg-[#fbf6e6] px-3 py-2 text-xs">
+                  {t("reports.editingNotice", {
+                    date: formatDate(new Date(`${editingDate}T00:00:00Z`), locale, {
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                      timeZone: "UTC",
+                    }),
+                  })}
+                </p>
+              ) : undefined
+            }
+            checks={
+              <PublishChecks
+                warnings={publishWarnings({
+                  weather: draft.weather,
+                  summary: draft.summary,
+                  items: draft.items,
+                  date: draft.date,
+                  recent: reports,
+                  editingId,
+                })}
+              />
+            }
+          />
+        </div>
+      )}
 
       {/* ---- recipients ----------------------------------------------------- */}
       <Panel label={t("reports.recipients")}>
@@ -1450,68 +1186,10 @@ function KeywordInput({
   );
 }
 
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className="text-bone/55 mb-1.5 block text-xs">
-        {label}
-      </span>
-      {children}
-    </label>
-  );
-}
-
 /**
  * Political situation: the four usual words, or "Other…" to type one. A saved
  * report with another word opens on "Other…" with that word kept.
  */
-function PoliticalSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  const t = useTranslations("admin.reports.political");
-  const known = (POLITICAL_OPTIONS as readonly string[]).find((o) => o.toLowerCase() === value.trim().toLowerCase());
-  const [other, setOther] = useState(!known && value.trim() !== "");
-  const isOther = other || (!known && value.trim() !== "");
-  return (
-    <div className="space-y-1.5">
-      <select
-        value={isOther ? "__other" : (known ?? "")}
-        onChange={(e) => {
-          if (e.target.value === "__other") {
-            setOther(true);
-            onChange("");
-          } else {
-            setOther(false);
-            onChange(e.target.value);
-          }
-        }}
-        className="border-bone/16 bg-white text-bone focus:border-gold w-full cursor-pointer border px-3 py-2 text-xs outline-none"
-      >
-        <option value="">{t("choose")}</option>
-        {POLITICAL_OPTIONS.map((option) => (
-          <option key={option} value={option}>
-            {t(option)}
-          </option>
-        ))}
-        <option value="__other">{t("other")}</option>
-      </select>
-      {isOther && (
-        <input
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={t("otherPlaceholder")}
-          autoFocus
-          className="border-bone/16 bg-white text-bone focus:border-gold w-full border px-3 py-2 text-sm outline-none transition-colors"
-        />
-      )}
-    </div>
-  );
-}
-
 /** The "Before you publish" list: warnings only, saving stays allowed. */
 function PublishChecks({ warnings }: { warnings: PublishWarning[] }) {
   const t = useTranslations("admin.reports.checks");

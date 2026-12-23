@@ -1,12 +1,11 @@
-import { clientLogoOverride, type LogoChoice } from "@/lib/report-logos";
+import type { LogoChoice } from "@/lib/report-logos";
 import { baghdadTime } from "@/lib/history-index";
 import { loadReportSettings } from "@/lib/report-settings-store";
 import { decodeLook, type ReportStyle } from "@/lib/report-style";
 import { prisma } from "@/lib/prisma";
-import { renderReportPdf } from "@/lib/pdf/render-report-pdf";
+import { draftFromDailyReport, renderDraftPdf } from "@/lib/pdf/render-draft";
 import { reportEmailFilename } from "@/lib/report-email";
-import type { ThreatLevel } from "@/lib/reports";
-import { REPORT_WITH_EVENTS, reportContentOf } from "@/lib/report-load";
+import { REPORT_WITH_EVENTS } from "@/lib/report-load";
 
 /**
  * Loads a saved report and renders it as the branded PDF — shared by the
@@ -31,38 +30,12 @@ export async function renderSavedReportPdf(
   });
   if (!report) return null;
 
-  const content = reportContentOf(report);
-  // A client's logo for the cover; an unknown id or a client without a logo
-  // simply prints none.
-  const client = clientId
-    ? await prisma.reportClient
-        .findUnique({ where: { id: clientId }, select: { logoData: true } })
-        .catch(() => null)
-    : null;
   // Several reports on one date: the time it was made (Baghdad) tells the files apart.
   const sameDay = await prisma.dailyReport.count({ where: { date: report.date } }).catch(() => 1);
-  // A library logo (or none) in the client's place, when the download asked.
-  const override = await clientLogoOverride(logos.client);
   const day = report.date.toISOString().slice(0, 10);
   const dateLabel = sameDay > 1 ? `${day} ${baghdadTime(report.createdAt)}` : day;
-
-  const pdf = Buffer.from(
-    await renderReportPdf({
-      date: report.date,
-      kurdistanThreat: report.kurdistanThreat as ThreatLevel,
-      iraqThreat: report.iraqThreat as ThreatLevel,
-      politicalKurdistan: report.politicalKurdistan,
-      politicalIraq: report.politicalIraq,
-      weather: report.weather,
-      executiveSummary: report.executiveSummary,
-      items: content.items,
-      governorates: content.governorates ?? [],
-      withSources,
-      clientLogo: override !== undefined ? override : client?.logoData ? Buffer.from(client.logoData) : null,
-      look,
-      harekarLogo: logos.harekar,
-    }),
-  );
+  // Printed with the preset version it was made with (`content.layout`).
+  const pdf = await renderDraftPdf(draftFromDailyReport(report), { withSources, look, logos, downloadClientId: clientId });
 
   return { dateLabel, filename: reportEmailFilename(dateLabel.replace(" ", "-").replace(":", ""), withSources), pdf };
 }

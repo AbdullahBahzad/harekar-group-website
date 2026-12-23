@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { publishedReportsWhere } from "@/lib/report-day";
 import type { ConsoleReport } from "@/lib/report-shape";
 import { REPORT_WITH_EVENTS, eventToItem, reportContentOf } from "@/lib/report-load";
+import { storableRich } from "@/lib/rich-text";
 import type { ReportNewsItem } from "@/lib/report-shape";
 
 /*
@@ -28,6 +29,8 @@ function toConsoleReport(
     politicalIraq: report.politicalIraq,
     weather: report.weather,
     executiveSummary: report.executiveSummary,
+    executiveSummaryHtml:
+      storableRich(report.executiveSummary ?? "", ((report.content ?? {}) as { rich?: { summary?: unknown } }).rich?.summary as string | undefined) ?? null,
     content: reportContentOf(report),
     createdAt: report.createdAt.toISOString(),
     updatedAt: report.updatedAt.toISOString(),

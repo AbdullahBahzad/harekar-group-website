@@ -1,5 +1,6 @@
 "use client";
 
+import { sanitizeRich } from "@/lib/rich-text";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -283,9 +284,16 @@ function DailyBrief({
       <h3 className={cn("text-gold-deep/85 text-xs font-medium tracking-[0.16em] uppercase", compact ? "" : "mt-6")}>
         {t("executiveSummary")}
       </h3>
-      <p className="text-bone/80 mt-2 text-sm leading-relaxed text-pretty">
-        {summary}
-      </p>
+      {report.executiveSummaryHtml ? (
+        <div
+          className="text-bone/80 mt-2 text-sm leading-relaxed text-pretty [&_b]:font-semibold [&_mark]:bg-[#fff2a8] [&_ol]:list-decimal [&_ol]:ps-5 [&_ul]:list-disc [&_ul]:ps-5"
+          dangerouslySetInnerHTML={{ __html: sanitizeRich(report.executiveSummaryHtml) }}
+        />
+      ) : (
+        <p className="text-bone/80 mt-2 text-sm leading-relaxed text-pretty">
+          {summary}
+        </p>
+      )}
 
       <ReportBody items={report.content.items} />
     </article>
@@ -469,7 +477,12 @@ function ReportBody({ items }: { items: ReportNewsItem[] }) {
                         {[where, kind].filter(Boolean).join(" · ")}
                       </p>
                     )}
-                    <p className="text-bone/70 mt-1">{item.body}</p>
+                    {item.bodyHtml ? (
+                      // The editor's formatting (bold, lists…), as in the PDF; sanitised again here.
+                      <div className="text-bone/70 mt-1 [&_b]:font-semibold [&_mark]:bg-[#fff2a8] [&_ol]:list-decimal [&_ol]:ps-5 [&_ul]:list-disc [&_ul]:ps-5" dangerouslySetInnerHTML={{ __html: sanitizeRich(item.bodyHtml) }} />
+                    ) : (
+                      <p className="text-bone/70 mt-1">{item.body}</p>
+                    )}
                     {item.url && (
                       <a
                         href={item.url}

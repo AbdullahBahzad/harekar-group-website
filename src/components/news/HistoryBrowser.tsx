@@ -231,6 +231,7 @@ export default function HistoryBrowser({
       ? [
           { kind: "WEEKLY" as const, title: `${t("week")} · ${periodLabel(periodFor("WEEKLY", anchor)!)}`, sub: t("export.weekly") },
           { kind: "MONTHLY" as const, title: fmt.monthYear(anchor.slice(0, 7)), sub: t("export.monthly") },
+          { kind: "SIXMONTH" as const, title: periodLabel(periodFor("SIXMONTH", anchor)!), sub: t("export.sixMonth") },
           { kind: "YEARLY" as const, title: anchor.slice(0, 4), sub: t("export.yearly") },
         ]
       : []),
@@ -240,6 +241,7 @@ export default function HistoryBrowser({
     DAY: [t("styles.daily"), t("styles.dailyNote")],
     WEEKLY: [t("styles.weekly"), t("styles.weeklyNote")],
     MONTHLY: [t("styles.monthly"), t("styles.monthlyNote")],
+    SIXMONTH: [t("styles.sixMonth"), t("styles.sixMonthNote")],
     YEARLY: [t("styles.yearly"), t("styles.yearlyNote")],
     CUSTOM: [t("styles.custom"), t("styles.customNote")],
   };
@@ -557,6 +559,14 @@ export default function HistoryBrowser({
                   {t("export.preview")}
                 </a>
               ) : null}
+              {admin && kind !== "DAY" && period && (
+                <a
+                  href={`/${locale}/admin/sources/period?${new URLSearchParams({ kind, from: period.from, to: period.to, ...(withLogo && clientId ? { client: clientId } : {}) })}`}
+                  className="border-gold/60 text-gold-deep hover:bg-gold hover:text-ink inline-flex min-h-10 items-center rounded-md border bg-white px-3 text-xs font-semibold"
+                >
+                  {t("export.openEditor")}
+                </a>
+              )}
               {admin && kind === "DAY" && dailyOfDay && (
                 <button type="button" onClick={() => onEditDaily?.(dailyOfDay.id)} className="border-bone/26 text-bone hover:border-gold inline-flex min-h-10 cursor-pointer items-center rounded-md border bg-white px-3 text-xs">
                   {t("edit")}

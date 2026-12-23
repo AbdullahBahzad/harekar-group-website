@@ -8,6 +8,9 @@ import { CalloutMap, chunkForCalloutMaps } from "./callout-map";
 import { fitBounds, projector, type MappedEvent } from "./event-map";
 import { AorMap, type ReportClientInfo } from "./short-summaries-document";
 import { REPORT_FONT, REPORT_INK, REPORT_LINK, REPORT_SHADOW, THREAT_LABEL } from "./report-document";
+import { RichText, hasRichContent } from "./rich-pdf";
+import { AbsoluteElements, FlowElements, storyAnchorsOn, type ElementContext, type PrintElement } from "./elements-pdf";
+import type { CustomPage } from "@/lib/report-design";
 import { orderReportEvents } from "@/lib/report-order";
 import { fillAorSummary, type ReportSettings, type SectionKey } from "@/lib/report-settings";
 import { placesOf } from "@/lib/report-geo";
@@ -67,6 +70,17 @@ export type PeriodPdfProps = {
   clientLogo?: Buffer | null;
   /** The acronyms to print (A–Z), from the website's list; none drops the page. */
   acronyms?: readonly Acronym[];
+  /* ---- the report editor (client brief, 22 Dec 2026) ---- */
+  /** Pages in order (section keys and "page:<id>"); default = Report settings' sections. */
+  pageOrder?: string[];
+  customPages?: CustomPage[];
+  /** The report's title on the cover; default = the kind's own. */
+  coverTitle?: string;
+  elements?: PrintElement[];
+  elementContext?: ElementContext;
+  /** The editor's executive summary, printed at the top of the Summary page. */
+  summary?: string;
+  summaryHtml?: string | null;
 };
 
 type Theme = {
@@ -295,12 +309,18 @@ function withoutLinks(text: string): string {
 }
 
 function EventEntry({ item, withSources }: { item: ReportNewsItem; withSources: boolean }) {
+  // Formatted text prints as formatted, unless links must come out of it.
+  const rich = hasRichContent(item.bodyHtml) && (withSources || withoutLinks(item.body) === item.body);
   return (
     <View style={styles.event} wrap={false}>
       <Text style={[styles.eventTitle, rtlAlign(item.title)]}>
         {isRtl(item.title) ? item.title.trim() : item.title.trim().replace(/[.]?$/, ".")}
       </Text>
-      <Text style={[styles.eventBody, rtlAlign(item.body)]}>{withSources ? item.body : withoutLinks(item.body)}</Text>
+      {rich ? (
+        <RichText html={item.bodyHtml!} style={styles.eventBody} gap={2} />
+      ) : (
+        <Text style={[styles.eventBody, rtlAlign(item.body)]}>{withSources ? item.body : withoutLinks(item.body)}</Text>
+      )}
       {withSources && item.url && (
         <Link src={item.url} style={styles.eventUrl}>
           {item.url}
@@ -321,9 +341,21 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
   const { kind, from, to, events, client, withSources, logo, coverPhoto, settings: cfg } = props;
   const clientLogo = props.clientLogo !== undefined ? props.clientLogo : (client?.logo ?? null);
   const acronymList = props.acronyms ?? sortAcronyms(DEFAULT_ACRONYMS);
-  const assessment = kind === "CUSTOM" || kind === "YEARLY";
+  const assessment = kind === "CUSTOM" || kind === "YEARLY" || kind === "SIXMONTH";
   const theme = assessment ? BLUE : GOLD;
-  const title = PERIOD_TITLE[kind];
+  const title = props.coverTitle?.split("\n")[0]?.trim() || PERIOD_TITLE[kind];
+  const elements = props.elements ?? [];
+  const ctx: ElementContext = props.elementContext ?? {
+    accent: "#c9a227",
+    dark: "#1c2430",
+    ink: REPORT_INK,
+    font: REPORT_FONT,
+    events: [],
+    risk: {},
+    threatColors: { LOW: "#2e7d32", MODERATE: "#e0b100", HIGH: "#d9480f", CRITICAL: "#8b0000" },
+  };
+  const TEXT_W = 539;
+  const flow = (page: string, anchor: string) => <FlowElements elements={elements} page={page} anchor={anchor} ctx={ctx} textWidth={TEXT_W} />;
   const upper = title.toUpperCase();
   const runHead = assessment
     ? `HAREKAR GROUP   ---   ${upper}`
@@ -355,9 +387,13 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
   // Sections in the order and with the titles set in Report settings,
   // numbered as in the originals. The AOR section needs a client, and only
   // the Weekly and Monthly reports have one.
-  const order: SectionKey[] = (assessment ? cfg.sections.assessment : cfg.sections.standard)
-    .filter((sec) => sec.show && (sec.key !== "AOR" || showAor) && (sec.key !== "ACRONYMS" || acronymList.length > 0))
-    .map((sec) => sec.key);
+  const keep = (key: string) => (key !== "AOR" || showAor) && (key !== "ACRONYMS" || acronymList.length > 0);
+  // Every page after the contents, in order: sections and pages added in the editor.
+  const sequence: string[] = props.pageOrder
+    ? props.pageOrder.filter((key) => key.startsWith("page:") || keep(key))
+    : (assessment ? cfg.sections.assessment : cfg.sections.standard).filter((sec) => sec.show && keep(sec.key)).map((sec) => sec.key);
+  // Numbered sections only (added pages carry no number).
+  const order = sequence.filter((key): key is SectionKey => !key.startsWith("page:"));
   const titleOf = (key: SectionKey) =>
     key === "AOR" && client ? `${cfg.titles.AOR} (${client.name.toUpperCase()} / ${aorName.toUpperCase()})` : cfg.titles[key];
   const toc = order.map(titleOf);
@@ -387,7 +423,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
     const groups = new Map<string, { caption: string; events: MappedEvent[] }>();
     for (const event of mapped) {
       const day = dayOf.get(event.item) ?? from;
-      const span = periodFor(kind === "YEARLY" ? "MONTHLY" : "WEEKLY", day)!;
+      const span = periodFor(kind === "YEARLY" || kind === "SIXMONTH" ? "MONTHLY" : "WEEKLY", day)!;
       const key = span.from;
       // A week cut by the period's own start or end is shown as cut.
       const shown = { from: span.from < from ? from : span.from, to: span.to > to ? to : span.to };
@@ -433,22 +469,52 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
       <Page size="A4" style={styles.page}>
         <RunHead text={runHead} />
         {bar(key)}
+        {flow(key, "start")}
         {list.length === 0 && <Text style={styles.none}>No significant events were recorded in this area during the period.</Text>}
         {list.map(({ item, number }) => (
-          <EventEntry key={number} item={item} withSources={withSources} />
+          <View key={number}>
+            <EventEntry item={item} withSources={withSources} />
+            {storyAnchorsOn(elements, key).has(number) ? flow(key, `story:${number}`) : null}
+          </View>
         ))}
+        {flow(key, "end")}
         <Foot text={cfg.footer} />
       </Page>
     );
   };
 
-  function renderSection(key: SectionKey) {
+  function renderSection(key: string) {
+    if (key.startsWith("page:")) {
+      const custom = props.customPages?.find((p) => `page:${p.id}` === key);
+      return (
+        <Page size="A4" style={{ fontFamily: REPORT_FONT, color: REPORT_INK, position: "relative" }}>
+          <RunHead text={runHead} />
+          {custom?.title ? (
+            <View style={{ position: "absolute", top: 46, left: 28, right: 28 }}>
+              <Bar theme={theme}>{custom.title}</Bar>
+            </View>
+          ) : null}
+          <AbsoluteElements elements={elements} page={key} ctx={ctx} />
+          <Foot text={cfg.footer} />
+        </Page>
+      );
+    }
     switch (key) {
       case "SUMMARY":
         return (
           <Page size="A4" style={styles.page}>
             <RunHead text={runHead} />
             {bar("SUMMARY")}
+            {(props.summary?.trim() || hasRichContent(props.summaryHtml)) && (
+              <View style={{ paddingBottom: 12 }} wrap={false}>
+                <Text style={[styles.summaryHead, { color: assessment ? "#0070c0" : "#3d3a1e" }]}>EXECUTIVE SUMMARY</Text>
+                {hasRichContent(props.summaryHtml) ? (
+                  <RichText html={props.summaryHtml!} style={styles.summaryText} />
+                ) : (
+                  <Text style={styles.summaryText}>{props.summary}</Text>
+                )}
+              </View>
+            )}
             {[
               {
                 id: "k",
@@ -726,6 +792,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
           <Text style={styles.contactText}>{cfg.contacts.emergency}</Text>
           <Lines text={cfg.contacts.emails} />
         </View>
+        <AbsoluteElements elements={elements} page="COVER" ctx={ctx} />
         <Foot text={cfg.footer} />
       </Page>
 
@@ -743,7 +810,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
         <Foot text={cfg.footer} />
       </Page>
 
-      {order.map((key) => (
+      {sequence.map((key) => (
         <Fragment key={key}>{renderSection(key)}</Fragment>
       ))}
     </Document>

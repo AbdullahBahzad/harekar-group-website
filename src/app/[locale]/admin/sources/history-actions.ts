@@ -59,6 +59,7 @@ export async function loadConsoleReport(id: string): Promise<ConsoleReport | nul
         bodyHtml: typeof bodies[i] === "string" ? storableRich(item.body, bodies[i] as string) : null,
       })),
     },
+    layout: ((report.content ?? {}) as { layout?: unknown }).layout ?? null,
     createdAt: report.createdAt.toISOString(),
     updatedAt: report.updatedAt.toISOString(),
     createdByName: report.createdBy?.name ?? report.createdBy?.email ?? null,

@@ -7,7 +7,7 @@
  * Week = Saturday to Friday, confirmed by the client on 29 Nov 2026.
  */
 
-export const PERIOD_KINDS = ["WEEKLY", "MONTHLY", "YEARLY", "CUSTOM"] as const;
+export const PERIOD_KINDS = ["WEEKLY", "MONTHLY", "SIXMONTH", "YEARLY", "CUSTOM"] as const;
 export type PeriodKind = (typeof PERIOD_KINDS)[number];
 
 /** 6 = Saturday (getUTCDay numbering). */
@@ -35,6 +35,12 @@ export function periodFor(kind: PeriodKind, day: string, to?: string): Period | 
       const start = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
       const end = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0));
       return { kind, from: iso(start), to: iso(end) };
+    }
+    case "SIXMONTH": {
+      // January–June or July–December (client brief, 22 Dec 2026: "6-month").
+      const firstHalf = d.getUTCMonth() < 6;
+      const y = d.getUTCFullYear();
+      return { kind, from: firstHalf ? `${y}-01-01` : `${y}-07-01`, to: firstHalf ? `${y}-06-30` : `${y}-12-31` };
     }
     case "YEARLY":
       return { kind, from: `${d.getUTCFullYear()}-01-01`, to: `${d.getUTCFullYear()}-12-31` };
@@ -68,6 +74,7 @@ export function periodLabel({ from, to }: { from: string; to: string }): string 
 export const PERIOD_TITLE: Record<PeriodKind, string> = {
   WEEKLY: "Weekly Security Report",
   MONTHLY: "Monthly Security Report",
+  SIXMONTH: "Six-Month Security Report",
   YEARLY: "Yearly Security Report",
   CUSTOM: "Security Report Risk Assessment",
 };

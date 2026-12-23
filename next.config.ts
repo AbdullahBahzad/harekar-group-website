@@ -44,7 +44,8 @@ const buildCsp = (isDev: boolean) => [
   "font-src 'self' data:",
   // The dev server's HMR socket; nothing else needs an outbound connection.
   `connect-src 'self' https://cdn.sanity.io https://*.api.sanity.io${isDev ? " ws: wss:" : ""}`,
-  "frame-src https://www.google.com",
+  // blob: is the report editor's "Final report" view: the PDF it just made, shown in a frame.
+  "frame-src https://www.google.com blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

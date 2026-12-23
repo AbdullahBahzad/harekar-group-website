@@ -31,6 +31,7 @@ Font.register({
     { src: path.join(FONT_DIR, "Caladea-Regular.ttf") },
     { src: path.join(FONT_DIR, "Caladea-Bold.ttf"), fontWeight: "bold" },
     { src: path.join(FONT_DIR, "Caladea-Italic.ttf"), fontStyle: "italic" },
+    { src: path.join(FONT_DIR, "Caladea-BoldItalic.ttf"), fontWeight: "bold", fontStyle: "italic" },
   ],
 });
 
@@ -46,6 +47,7 @@ Font.register({
     { src: path.join(FONT_DIR, "NotoNaskhArabic-Regular.ttf") },
     { src: path.join(FONT_DIR, "NotoNaskhArabic-Bold.ttf"), fontWeight: "bold" },
     { src: path.join(FONT_DIR, "NotoNaskhArabic-Regular.ttf"), fontStyle: "italic" },
+    { src: path.join(FONT_DIR, "NotoNaskhArabic-Bold.ttf"), fontWeight: "bold", fontStyle: "italic" },
   ],
 });
 

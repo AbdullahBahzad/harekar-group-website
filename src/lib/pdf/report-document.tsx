@@ -3,11 +3,16 @@ import { Document, Image, Link, Page, StyleSheet, Text, View } from "@react-pdf/
 import { rtlAlign } from "./rtl";
 import { acronymColumns, DEFAULT_ACRONYMS, sortAcronyms, type Acronym } from "./acronyms";
 import { EventMap } from "./event-map";
+import { RichText, hasRichContent } from "./rich-pdf";
+import { AbsoluteElements, FlowElements, MapSvg, storyAnchorsOn, type ElementContext, type PrintElement } from "./elements-pdf";
+import { tint } from "@/lib/report-map-geometry";
+import { placesOf } from "@/lib/report-geo";
+import { MATRIX_GROUPS, type CustomPage } from "@/lib/report-design";
+import type { GovernorateKey } from "@/lib/report-shape";
 import { orderReportEvents } from "@/lib/report-order";
 import { GOVERNORATE_LABEL, REPORT_REGION_HEADING } from "./report-labels";
 import {
-  GOVERNORATES,
-  REGION_GROUPS,
+  THREAT_LEVELS,
   type GovernorateRiskEntry,
   type RegionGroup,
   type ReportNewsItem,
@@ -62,6 +67,19 @@ export type ReportPdfProps = {
   /** The cover's emergency strip, from Report settings. */
   emergency?: string;
   emergencyEmail?: string;
+  /* ---- the report editor (client brief, 22 Dec 2026) ---- */
+  /** Cover title lines ("\n" between); the reporting-period line is added below. */
+  coverTitle?: string;
+  /** The executive summary as formatted in the editor. */
+  summaryHtml?: string | null;
+  /** The pages after the cover, in order: "ACRONYMS" (on the cover), "STORIES", "MAP", "MATRIX", "page:<id>". */
+  pages?: string[];
+  customPages?: CustomPage[];
+  hiddenGovernorates?: GovernorateKey[];
+  /** The contact block under the stories; lines, an @ line is an email. */
+  contactBlock?: string;
+  elements?: PrintElement[];
+  elementContext?: ElementContext;
 };
 
 /* ---- the template's palette (from the sample PDFs) ------------------------ */
@@ -227,7 +245,25 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Contact() {
+function Contact({ text }: { text?: string }) {
+  if (text !== undefined) {
+    const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+    return (
+      <View style={styles.contact} wrap={false}>
+        {lines.map((line, i) =>
+          line.includes("@") ? (
+            <Text key={i} style={styles.contactLine}>
+              Email: <Text style={styles.contactEmail}>{line.replace(/^email:\s*/i, "")}</Text>
+            </Text>
+          ) : (
+            <Text key={i} style={styles.contactLine}>
+              {line}
+            </Text>
+          ),
+        )}
+      </View>
+    );
+  }
   return (
     <View style={styles.contact} wrap={false}>
       <Text style={styles.contactLine}>Harekar For Private Guarding</Text>
@@ -260,21 +296,46 @@ export function ReportDocument({
   acronyms = sortAcronyms(DEFAULT_ACRONYMS),
   emergency = "07504457862 – 07504580092",
   emergencyEmail = "operations@harekargroup.com",
+  coverTitle = "Daily Security Report Update - Kurdistan\nHarekar For Private Guarding",
+  summaryHtml,
+  pages = ["ACRONYMS", "STORIES", "MAP", "MATRIX"],
+  customPages = [],
+  hiddenGovernorates = [],
+  contactBlock,
+  elements = [],
+  elementContext,
 }: ReportPdfProps) {
+  const ctx: ElementContext = elementContext ?? {
+    accent: "#c9a227",
+    dark: "#1c2430",
+    ink: INK,
+    font: FONT,
+    events: [],
+    risk: {},
+    threatColors: { LOW: "#2e7d32", MODERATE: "#e0b100", HIGH: "#d9480f", CRITICAL: "#8b0000" },
+  };
+  // The content cell's text width on the table pages, for inserted elements.
+  const CELL_W = 503;
+  const flow = (page: string, anchor: string) => (
+    <FlowElements elements={elements} page={page} anchor={anchor} ctx={ctx} textWidth={CELL_W} />
+  );
   // Sections, printed order and numbering are shared with the portal and the
   // event map — see `orderReportEvents`.
   const { sections, numbered } = orderReportEvents(items);
   // The cover has room for 24 rows of acronyms above the emergency strip; a
   // longer list prints smaller rather than running into it.
-  const acronymColumnsOnCover = acronymColumns(acronyms, Math.min(3, acronyms.length));
+  const acronymColumnsOnCover = pages.includes("ACRONYMS") ? acronymColumns(acronyms, Math.min(3, acronyms.length)) : [];
   const acronymRows = Math.max(0, ...acronymColumnsOnCover.map((column) => column.length));
   const acronymScale = acronymRows > 24 ? 24 / acronymRows : 1;
   const hasMap = numbered.some(({ item }) => item.governorate || item.latitude != null);
 
-  const governorateByGroup = REGION_GROUPS.map((group) => ({
-    group,
-    rows: GOVERNORATES.filter((g) => g.group === group)
-      .map(({ key }) => governorates.find((row) => row.governorate === key))
+  const hiddenRows = new Set(hiddenGovernorates);
+  // The five groups of the brief (Basra with the South); hidden rows are left out.
+  const governorateByGroup = MATRIX_GROUPS.map((group) => ({
+    group: group.label,
+    rows: group.governorates
+      .filter((key) => !hiddenRows.has(key))
+      .map((key) => governorates.find((row) => row.governorate === key))
       .filter((row): row is GovernorateRiskEntry => Boolean(row)),
   })).filter((group) => group.rows.length > 0);
 
@@ -299,8 +360,14 @@ export function ReportDocument({
         )}
 
         <View style={styles.titleBlock}>
-          <Text style={styles.coverTitle}>Daily Security Report Update - Kurdistan</Text>
-          <Text style={styles.coverTitle}>Harekar For Private Guarding</Text>
+          {coverTitle
+            .split("\n")
+            .filter((line) => line.trim())
+            .map((line, i) => (
+              <Text key={i} style={styles.coverTitle}>
+                {line}
+              </Text>
+            ))}
           <Text style={styles.coverTitle}>Reporting Period: {periodLabel(date)}</Text>
         </View>
 
@@ -364,12 +431,53 @@ export function ReportDocument({
         <View style={styles.emergency}>
           <Text style={styles.emergencyLine}>SECURITY EMERGENCY #</Text>
           {emergency.trim() && <Text style={styles.emergencyLine}>{emergency}</Text>}
-          {emergencyEmail && <Text style={styles.emergencyEmail}>{emergencyEmail}</Text>}
+          {emergencyEmail
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((line, i) => (
+              <Text key={i} style={styles.emergencyEmail}>
+                {line}
+              </Text>
+            ))}
         </View>
+        <AbsoluteElements elements={elements} page="COVER" ctx={ctx} />
       </Page>
 
-      {/* ---- the report table ----------------------------------------------- */}
-      <Page size="A4" style={styles.body}>
+      {pages.map((pageKey) => renderPage(pageKey))}
+    </Document>
+  );
+
+  function renderPage(pageKey: string) {
+    if (pageKey.startsWith("page:")) {
+      const custom = customPages.find((p) => `page:${p.id}` === pageKey);
+      return (
+        <Page key={pageKey} size="A4" style={styles.cover}>
+          {custom?.title ? (
+            <View style={{ position: "absolute", left: 14, right: 14, top: 14, borderWidth: 0.75, borderColor: INK }}>
+              <HeadRow>{custom.title}</HeadRow>
+            </View>
+          ) : null}
+          <AbsoluteElements elements={elements} page={pageKey} ctx={ctx} />
+        </Page>
+      );
+    }
+    switch (pageKey) {
+      case "STORIES":
+        return storiesPage();
+      case "MAP":
+        return mapPage();
+      case "MATRIX":
+        return matrixPage();
+      default:
+        return null;
+    }
+  }
+
+  function storiesPage() {
+    const anchors = storyAnchorsOn(elements, "STORIES");
+    return (
+      <Page key="STORIES" size="A4" style={styles.body}>
         <View style={styles.table}>
           <Row label="Date:">
             <Text style={styles.dateText}>{dayLabel(date)}</Text>
@@ -377,16 +485,22 @@ export function ReportDocument({
 
           {executiveSummary?.trim() && (
             <Row label="Summary:">
-              {executiveSummary
-                .trim()
-                .split(/\n\s*\n/)
-                .map((paragraph, i) => (
-                  <Text key={i} style={styles.summaryText}>
-                    {paragraph.trim()}
-                  </Text>
-                ))}
+              {hasRichContent(summaryHtml) ? (
+                <RichText html={summaryHtml} style={styles.summaryText} gap={4} />
+              ) : (
+                executiveSummary
+                  .trim()
+                  .split(/\n\s*\n/)
+                  .map((paragraph, i) => (
+                    <Text key={i} style={styles.summaryText}>
+                      {paragraph.trim()}
+                    </Text>
+                  ))
+              )}
             </Row>
           )}
+
+          {elements.some((e) => e.page === "STORIES" && e.anchor === "start") && <Row label="">{flow("STORIES", "start")}</Row>}
 
           {/* Only the three region titles, as the client asked (28 Nov 2026). */}
           {sections.map(({ region, events }, s) => (
@@ -394,16 +508,23 @@ export function ReportDocument({
               <HeadRow>{REPORT_REGION_HEADING[region]}</HeadRow>
               <Row label={s === 0 ? "Title:" : ""}>
                 {events.map(({ item, number }) => (
-                  <View key={number} style={styles.item} wrap={false}>
-                    <Text style={[styles.itemTitle, rtlAlign(item.title)]}>
-                      {number}. {item.title}
-                    </Text>
-                    <Text style={[styles.itemBody, rtlAlign(item.body)]}>{item.body}</Text>
-                    {withSources && item.url && (
-                      <Link src={item.url} style={styles.itemUrl}>
-                        {item.url}
-                      </Link>
-                    )}
+                  <View key={number}>
+                    <View style={styles.item} wrap={false}>
+                      <Text style={[styles.itemTitle, rtlAlign(item.title)]}>
+                        {number}. {item.title}
+                      </Text>
+                      {hasRichContent(item.bodyHtml) ? (
+                        <RichText html={item.bodyHtml} style={styles.itemBody} gap={2} />
+                      ) : (
+                        <Text style={[styles.itemBody, rtlAlign(item.body)]}>{item.body}</Text>
+                      )}
+                      {withSources && item.url && (
+                        <Link src={item.url} style={styles.itemUrl}>
+                          {item.url}
+                        </Link>
+                      )}
+                    </View>
+                    {anchors.has(number) ? flow("STORIES", `story:${number}`) : null}
                   </View>
                 ))}
               </Row>
@@ -411,63 +532,92 @@ export function ReportDocument({
           ))}
 
           <Row label="">
-            <Contact />
+            {flow("STORIES", "end")}
+            <Contact text={contactBlock} />
           </Row>
         </View>
       </Page>
+    );
+  }
 
-      {/* ---- daily event map -------------------------------------------------- */}
-      {hasMap && (
-        <Page size="A4" style={styles.body}>
-          <View style={styles.table}>
-            <HeadRow>Daily Event Map</HeadRow>
-            <Row label="Date:">
-              <Text style={styles.dateText}>{dayLabel(date)}</Text>
-            </Row>
-            <Row label="">
-              <View style={{ backgroundColor: "#ffffff", padding: 4 }}>
-                {/* Sized to the table's content cell, not the full page width. */}
-                <EventMap events={numbered} width={494} />
-              </View>
-            </Row>
-          </View>
-        </Page>
-      )}
-
-      {/* ---- governorate risk matrix -------------------------------------------- */}
-      {governorateByGroup.length > 0 && (
-        <Page size="A4" style={styles.body}>
-          <View style={styles.table}>
-            <HeadRow>Governorate Risk Matrix</HeadRow>
-            <Row label="Date:">
-              <Text style={styles.dateText}>{dayLabel(date)}</Text>
-            </Row>
-            <Row label="">
-              {governorateByGroup.map(({ group, rows }) => (
-                <View key={group} wrap={false}>
-                  <Text style={styles.matrixGroup}>{REGION_GROUP_LABEL[group]}</Text>
-                  <View style={styles.matrixHead}>
-                    <Text style={[styles.matrixHeadCell, { width: "20%" }]}>Governorate</Text>
-                    <Text style={[styles.matrixHeadCell, { width: "14%" }]}>Risk</Text>
-                    <Text style={[styles.matrixHeadCell, { width: "13%" }]}>Trend</Text>
-                    <Text style={[styles.matrixHeadCell, { width: "53%" }]}>Driver</Text>
+  function mapPage() {
+    if (numbered.length === 0) return null;
+    // The brief: governorates coloured from the risk matrix, and how many stories could be placed.
+    const located = numbered.filter(({ item }) => placesOf(item).some((p) => p.governorate || (p.latitude != null && p.longitude != null))).length;
+    const fills = Object.fromEntries(
+      Object.entries(ctx.risk).map(([key, level]) => [key, tint(ctx.threatColors[level as ThreatLevel], 0.45)]),
+    );
+    return (
+      <Page key="MAP" size="A4" style={styles.body}>
+        <View style={styles.table}>
+          <HeadRow>Daily Event Map</HeadRow>
+          <Row label="Date:">
+            <Text style={styles.dateText}>{dayLabel(date)}</Text>
+          </Row>
+          <Row label="">
+            <Text style={{ fontSize: 9, fontWeight: "bold", marginBottom: 4 }}>
+              {located} of {numbered.length} {numbered.length === 1 ? "story has" : "stories have"} a location
+            </Text>
+            {flow("MAP", "start")}
+            <View style={{ backgroundColor: "#ffffff", padding: 4 }}>
+              {/* Sized to the table's content cell, not the full page width. */}
+              {hasMap ? (
+                <EventMap events={numbered} width={494} fills={fills} />
+              ) : (
+                <MapSvg width={494} height={380} focus="iraq" ctx={ctx} />
+              )}
+              <View style={{ flexDirection: "row", gap: 10, marginTop: 5 }}>
+                {THREAT_LEVELS.map((level) => (
+                  <View key={level} style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                    <View style={{ width: 12, height: 7, backgroundColor: tint(ctx.threatColors[level], 0.45), borderWidth: 0.4, borderColor: "#a8977a" }} />
+                    <Text style={{ fontSize: 7 }}>{THREAT_LABEL[level]} risk</Text>
                   </View>
-                  {rows.map((row) => (
-                    <View key={row.governorate} style={styles.matrixRow} wrap={false}>
-                      <Text style={styles.colGov}>{GOVERNORATE_LABEL[row.governorate]}</Text>
-                      <Text style={styles.colRisk}>{THREAT_LABEL[row.risk]}</Text>
-                      <Text style={styles.colTrend}>{TREND_LABEL[row.trend]}</Text>
-                      <Text style={styles.colDriver}>{row.driver || "—"}</Text>
-                    </View>
-                  ))}
+                ))}
+              </View>
+            </View>
+            {flow("MAP", "end")}
+          </Row>
+        </View>
+      </Page>
+    );
+  }
+
+  function matrixPage() {
+    if (governorateByGroup.length === 0) return null;
+    return (
+      <Page key="MATRIX" size="A4" style={styles.body}>
+        <View style={styles.table}>
+          <HeadRow>Governorate Risk Matrix</HeadRow>
+          <Row label="Date:">
+            <Text style={styles.dateText}>{dayLabel(date)}</Text>
+          </Row>
+          <Row label="">
+            {flow("MATRIX", "start")}
+            {governorateByGroup.map(({ group, rows }) => (
+              <View key={group} wrap={false}>
+                <Text style={styles.matrixGroup}>{group}</Text>
+                <View style={styles.matrixHead}>
+                  <Text style={[styles.matrixHeadCell, { width: "20%" }]}>Governorate</Text>
+                  <Text style={[styles.matrixHeadCell, { width: "14%" }]}>Risk</Text>
+                  <Text style={[styles.matrixHeadCell, { width: "13%" }]}>Trend</Text>
+                  <Text style={[styles.matrixHeadCell, { width: "53%" }]}>Driver</Text>
                 </View>
-              ))}
-            </Row>
-          </View>
-        </Page>
-      )}
-    </Document>
-  );
+                {rows.map((row) => (
+                  <View key={row.governorate} style={styles.matrixRow} wrap={false}>
+                    <Text style={styles.colGov}>{GOVERNORATE_LABEL[row.governorate]}</Text>
+                    <Text style={styles.colRisk}>{THREAT_LABEL[row.risk]}</Text>
+                    <Text style={styles.colTrend}>{TREND_LABEL[row.trend]}</Text>
+                    <Text style={styles.colDriver}>{row.driver || "—"}</Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+            {flow("MATRIX", "end")}
+          </Row>
+        </View>
+      </Page>
+    );
+  }
 }
 
 /* Shared with the Short Summaries and the period reports, which reuse the

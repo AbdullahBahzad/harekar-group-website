@@ -16,6 +16,7 @@ import { escapeHtml, richToPlain, sanitizeRich } from "@/lib/rich-text";
 const HIGHLIGHT = "#fff2a8";
 
 type Format = "bold" | "italic" | "underline" | "highlight";
+type Command = Format | "removeFormat" | "undo" | "redo" | "insertUnorderedList" | "insertOrderedList";
 
 /** Walks any DOM (typed, pasted from Word, from the browser's own commands) into canonical HTML. */
 function serialize(root: Node): string {
@@ -48,9 +49,24 @@ function serialize(root: Node): string {
     if (tag === "mark" || (bg && bg !== "transparent" && bg !== "initial" && !/rgba\(.*,\s*0\)/.test(bg))) styles.add("mark");
     if (bg === "transparent") styles.delete("mark");
 
+    // Bullet and numbered lists are kept as lists (they print in the PDF).
+    if (tag === "ul" || tag === "ol") {
+      if (out.endsWith("<br>")) out = out.slice(0, -4);
+      out += `<${tag}>`;
+      node.childNodes.forEach((child) => walk(child, styles));
+      out += `</${tag}>`;
+      return;
+    }
+    if (tag === "li") {
+      out += "<li>";
+      node.childNodes.forEach((child) => walk(child, styles));
+      if (out.endsWith("<br>")) out = out.slice(0, -4);
+      out += "</li>";
+      return;
+    }
     // Block elements (the browser wraps new lines in <div> or <p>) become line breaks.
-    const block = /^(div|p|li|h[1-6]|tr|blockquote)$/.test(tag);
-    if (block && out && !out.endsWith("<br>")) out += "<br>";
+    const block = /^(div|p|h[1-6]|tr|blockquote)$/.test(tag);
+    if (block && out && !out.endsWith("<br>") && !out.endsWith("<li>") && !/<\/(ul|ol)>$/.test(out)) out += "<br>";
     node.childNodes.forEach((child) => walk(child, styles));
   };
   root.childNodes.forEach((child) => walk(child, new Set()));
@@ -133,7 +149,7 @@ export function RichTextEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function run(command: Format | "removeFormat" | "undo" | "redo") {
+  function run(command: Command) {
     const el = ref.current;
     if (!el) return;
     el.focus();
@@ -208,6 +224,13 @@ export function RichTextEditor({
           </span>
         </button>
         <span className="bg-bone/12 mx-1 h-5 w-px" aria-hidden />
+        <button type="button" title={t("bullets")} aria-label={t("bullets")} onMouseDown={(e) => e.preventDefault()} onClick={() => run("insertUnorderedList")} className={`${button(false)} text-xs`}>
+          • ≡
+        </button>
+        <button type="button" title={t("numbers")} aria-label={t("numbers")} onMouseDown={(e) => e.preventDefault()} onClick={() => run("insertOrderedList")} className={`${button(false)} text-xs`}>
+          1.≡
+        </button>
+        <span className="bg-bone/12 mx-1 h-5 w-px" aria-hidden />
         <button type="button" title={t("clear")} aria-label={t("clear")} onMouseDown={(e) => e.preventDefault()} onClick={() => run("removeFormat")} className={`${button(false)} text-xs`}>
           {t("clearShort")}
         </button>
@@ -236,7 +259,7 @@ export function RichTextEditor({
           onKeyUp={refreshActive}
           onMouseUp={refreshActive}
           style={{ minHeight: `${minRows * 1.65 + 1}rem` }}
-          className="text-bone max-h-[28rem] resize-y overflow-y-auto px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap outline-none [&_mark]:bg-[#fff2a8] [&_mark]:text-inherit"
+          className="text-bone max-h-[28rem] resize-y overflow-y-auto px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap outline-none [&_mark]:bg-[#fff2a8] [&_mark]:text-inherit [&_ol]:list-decimal [&_ol]:ps-6 [&_ul]:list-disc [&_ul]:ps-6"
         />
       </div>
     </div>

@@ -143,7 +143,16 @@ const styles = StyleSheet.create({
   colType: { width: "13%", fontSize: 7.5, color: "#444" },
 });
 
-export function EventMap({ events, width = MAP_W }: { events: MappedEvent[]; width?: number }) {
+export function EventMap({
+  events,
+  width = MAP_W,
+  fills,
+}: {
+  events: MappedEvent[];
+  width?: number;
+  /** Governorate fills, e.g. coloured from the risk matrix; none = outlines only. */
+  fills?: Partial<Record<string, string>>;
+}) {
   const mapW = width;
   const mapH = Math.round((width * MAP_H) / MAP_W);
   // One pin per place: a story naming two places gets two pins with its number.
@@ -204,7 +213,7 @@ export function EventMap({ events, width = MAP_W }: { events: MappedEvent[]; wid
               <Polygon
                 key={`${shape.key}-${i}`}
                 points={points(ring)}
-                fill="none"
+                fill={fills?.[shape.key] ?? "none"}
                 stroke="#c7bda8"
                 strokeWidth={0.6}
               />

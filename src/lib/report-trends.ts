@@ -16,6 +16,7 @@ import { CLASSIFICATION_LABEL, GOVERNORATE_LABEL } from "@/lib/pdf/report-labels
 const PERIOD_WORD: Record<PeriodKind, string> = {
   WEEKLY: "week",
   MONTHLY: "month",
+  SIXMONTH: "six months",
   YEARLY: "year",
   CUSTOM: "period",
 };

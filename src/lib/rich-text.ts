@@ -2,20 +2,21 @@
  * Word-style formatting (bold, italic, underline, highlight) for the report
  * review editor.
  *
- * Formatting lives in the editor only: the plain text stays the report's real
- * text (`body`, `executiveSummary`) and is what the PDF, the portal, emails,
- * search and the learning code read. The formatted copy is saved beside it in
- * `DailyReport.content.rich` so the analyst sees their formatting again when
- * they reopen the report.
+ * The plain text stays the report's real text (`body`, `executiveSummary`)
+ * and is what the portal's search, emails and the learning code read. The
+ * formatted copy is saved beside it in `DailyReport.content.rich`; since the
+ * client brief of 22 Dec 2026 the PDF prints it too (`pdf/rich-pdf.tsx`).
  *
  * Stored HTML is always in one small canonical form: escaped text plus the
- * tags `<b> <i> <u> <mark> <br>`, with no attributes. Anything else is either
+ * tags `<b> <i> <u> <mark> <br> <ul> <ol> <li>`, with no attributes. Anything else is either
  * mapped onto those (the editor does that, see `RichTextEditor`) or escaped
  * as text by `sanitizeRich`. Runs on server and client: no DOM needed.
  */
 
 export const RICH_TAGS = ["b", "i", "u", "mark"] as const;
-export type RichTag = (typeof RICH_TAGS)[number];
+export const LIST_TAGS = ["ul", "ol", "li"] as const;
+type RichTag = (typeof RICH_TAGS)[number] | (typeof LIST_TAGS)[number];
+const ALLOWED: readonly string[] = [...RICH_TAGS, ...LIST_TAGS];
 
 export function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -45,7 +46,7 @@ export function sanitizeRich(html: string): string {
     const name = rawName?.toLowerCase();
     if (name === "br" && !closing) {
       out += "<br>";
-    } else if (name && (RICH_TAGS as readonly string[]).includes(name)) {
+    } else if (name && ALLOWED.includes(name)) {
       const tag = name as RichTag;
       if (!closing) {
         open.push(tag);
@@ -69,9 +70,39 @@ export function sanitizeRich(html: string): string {
   return out;
 }
 
-/** The plain text a formatted copy stands for: line breaks kept, tags gone. */
+/**
+ * The plain text a formatted copy stands for: line breaks kept, tags gone,
+ * list items on their own lines as "• item" or "1. item".
+ */
 export function richToPlain(html: string): string {
-  return unescapeHtml(html.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, ""));
+  if (!/<(ul|ol|li)>/i.test(html)) {
+    return unescapeHtml(html.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, ""));
+  }
+  let out = "";
+  const lists: { ordered: boolean; n: number }[] = [];
+  const newline = () => {
+    if (out && !out.endsWith("\n")) out += "\n";
+  };
+  for (const match of html.matchAll(TOKEN)) {
+    const [token, closing, rawName] = match;
+    const name = rawName?.toLowerCase();
+    if (name === "br") out += "\n";
+    else if (name === "ul" || name === "ol") {
+      newline();
+      if (closing) lists.pop();
+      else lists.push({ ordered: name === "ol", n: 0 });
+    } else if (name === "li") {
+      if (!closing) {
+        newline();
+        const list = lists[lists.length - 1];
+        if (list) {
+          list.n += 1;
+          out += `${"  ".repeat(lists.length - 1)}${list.ordered ? `${list.n}.` : "•"} `;
+        }
+      }
+    } else if (!token.startsWith("<")) out += unescapeHtml(token);
+  }
+  return out.replace(/\n+$/, "");
 }
 
 /** Plain text as editor HTML. */
@@ -81,7 +112,7 @@ export function plainToRich(text: string): string {
 
 /** True when the HTML carries any formatting worth storing. */
 export function hasFormatting(html: string): boolean {
-  return /<(b|i|u|mark)>/i.test(html);
+  return /<(b|i|u|mark|ul|ol)>/i.test(html);
 }
 
 /**

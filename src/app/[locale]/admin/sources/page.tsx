@@ -97,6 +97,7 @@ export default async function SourcesStation({
 
   // Report settings — none saved yet (or no table yet) reads as the defaults.
   const reportLogos = await listReportLogos();
+  const acronymList = await listAcronymsForAdmin();
   const reportSettings = await prisma.reportSettings
     .findUnique({ where: { id: "default" }, select: { data: true, updatedAt: true } })
     .catch(() => null);
@@ -123,6 +124,7 @@ export default async function SourcesStation({
         sourceLinks={resolveReportSettings(reportSettings?.data).sourceLinks}
         defaultLook={resolveReportSettings(reportSettings?.data).style}
         reportLogos={reportLogos}
+        acronymCount={acronymList.length}
       />
       <div className="mt-6">
         <ReportClientsPanel clients={clients} />
@@ -135,7 +137,7 @@ export default async function SourcesStation({
         />
       </div>
       <div className="mt-6">
-        <AcronymsPanel initial={await listAcronymsForAdmin()} />
+        <AcronymsPanel initial={acronymList} />
       </div>
       <div className="mt-6">
         <OwnModelPanel

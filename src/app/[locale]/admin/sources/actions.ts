@@ -42,6 +42,21 @@ import {
   type CombinedSource,
 } from "@/lib/report-sources-db";
 import { renderSavedReportPdf } from "@/lib/pdf/saved-report";
+import { resolveLayout, type ReportLayout } from "@/lib/report-design";
+import { defaultDesignFor } from "@/lib/report-presets";
+
+async function readLayout(raw: FormDataEntryValue | null): Promise<ReportLayout> {
+  let parsed: unknown = null;
+  try {
+    parsed = typeof raw === "string" && raw ? JSON.parse(raw) : null;
+  } catch {
+    parsed = null;
+  }
+  const layout = resolveLayout(parsed);
+  if (layout.presetId && layout.presetVersion != null) return layout;
+  const { presetId, version } = await defaultDesignFor("DAILY");
+  return { ...layout, presetId, presetVersion: version };
+}
 import { sendMail } from "@/lib/mail";
 export type { CombinedSource };
 
@@ -601,9 +616,15 @@ export async function saveReport(formData: FormData): Promise<SaveReportResult> 
   const bodyHtmls = formData.getAll("finalBodyHtml").map(String);
   const summaryHtml = storableRich(meta.executiveSummary ?? "", String(formData.get("executiveSummaryHtml") ?? ""));
   const richBodies = items.map((item, i) => storableRich(item.body, bodyHtmls[i]));
+  // The report editor's layout: the preset version it was made with, its own
+  // cover title, photo and logo, added elements, hidden matrix rows and the
+  // section each story was moved to. A report saved without one keeps the
+  // kind's default preset at today's version.
+  const layout = await readLayout(formData.get("layout"));
   const content = {
     governorates: readGovernorateMatrix(formData),
     ...(summaryHtml || richBodies.some(Boolean) ? { rich: { summary: summaryHtml, bodies: richBodies } } : {}),
+    layout: JSON.parse(JSON.stringify(layout)) as Prisma.InputJsonValue,
   };
 
   if (editingId) {

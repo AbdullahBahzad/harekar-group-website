@@ -147,7 +147,7 @@ export const DEFAULT_REPORT_SETTINGS: ReportSettings = {
     ],
   },
   footer: "CONFIDENTIAL\nWWW.HAREKARGROUP.COM",
-  sourceLinks: { WEEKLY: false, MONTHLY: true, YEARLY: true, CUSTOM: true },
+  sourceLinks: { WEEKLY: false, MONTHLY: true, SIXMONTH: true, YEARLY: true, CUSTOM: true },
   style: DEFAULT_REPORT_STYLE,
   harekarLogoId: null,
   acronymsPrint: "all",
@@ -236,6 +236,7 @@ export function resolveReportSettings(stored: unknown): ReportSettings {
     sourceLinks: {
       WEEKLY: obj(s.sourceLinks).WEEKLY === undefined ? d.sourceLinks.WEEKLY : obj(s.sourceLinks).WEEKLY === true,
       MONTHLY: obj(s.sourceLinks).MONTHLY === undefined ? d.sourceLinks.MONTHLY : obj(s.sourceLinks).MONTHLY === true,
+      SIXMONTH: obj(s.sourceLinks).SIXMONTH === undefined ? d.sourceLinks.SIXMONTH : obj(s.sourceLinks).SIXMONTH === true,
       YEARLY: obj(s.sourceLinks).YEARLY === undefined ? d.sourceLinks.YEARLY : obj(s.sourceLinks).YEARLY === true,
       CUSTOM: obj(s.sourceLinks).CUSTOM === undefined ? d.sourceLinks.CUSTOM : obj(s.sourceLinks).CUSTOM === true,
     },

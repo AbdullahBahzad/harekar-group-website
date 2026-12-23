@@ -1078,3 +1078,73 @@ model TeamMember {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+/// A report design preset (client brief, 22 Dec 2026): a saved look for one
+/// report kind — "DAILY", "WEEKLY", "MONTHLY", "SIXMONTH", "YEARLY" or
+/// "CUSTOM". `design` is the current version's design (see
+/// `lib/report-design.ts`); every save also writes an immutable
+/// `ReportPresetVersion`, which saved reports point at, so an old report
+/// re-downloads exactly as it was published.
+model ReportPreset {
+  id          String                 @id @default(cuid())
+  kind        String
+  name        String
+  /// One default per kind: new reports open with it.
+  isDefault   Boolean                @default(false)
+  /// Deleted from the gallery; kept so reports made with it still print.
+  deleted     Boolean                @default(false)
+  version     Int                    @default(1)
+  design      Json
+  versions    ReportPresetVersion[]
+  createdById String?
+  updatedById String?
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  @@index([kind])
+}
+
+model ReportPresetVersion {
+  id        String       @id @default(cuid())
+  presetId  String
+  preset    ReportPreset @relation(fields: [presetId], references: [id], onDelete: Cascade)
+  version   Int
+  design    Json
+  createdAt DateTime     @default(now())
+
+  @@unique([presetId, version])
+}
+
+/// Pictures inserted into reports and presets (the editor's media library).
+/// Stored already resized for the PDF; `crop` and fit are per element.
+model ReportImage {
+  id        String   @id @default(cuid())
+  name      String
+  data      Bytes
+  /// "image/png" or "image/jpeg" (WebP and SVG are converted on upload).
+  type      String
+  width     Int
+  height    Int
+  createdAt DateTime @default(now())
+}
+
+/// A published Weekly / Monthly / Six-month / Yearly / Custom-dates report,
+/// edited in the report editor. Without one, the period's report is made
+/// automatically from the Daily reports, as before.
+model PeriodReport {
+  id          String   @id @default(cuid())
+  kind        String
+  /// The period, at UTC midnight.
+  from        DateTime
+  to          DateTime
+  /// The client it was made for (area of operations), or null for everyone.
+  clientId    String?
+  /// The whole edited report — see `ReportDraft` in `lib/report-draft.ts`.
+  content     Json
+  createdById String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([kind, from, to])
+}

@@ -27,6 +27,8 @@ export type ReportSection = { region: ReportRegion; events: NumberedEvent[] };
  * Kurdistan, which is itself a place.
  */
 export function reportRegionOf(item: ReportNewsItem): ReportRegion {
+  // Dragged into a section in the report editor: that section.
+  if (item.section) return item.section;
   const governorate = placesOf(item).find((place) => place.governorate)?.governorate;
   if (governorate) return GOVERNORATE_REPORT_REGION[governorate] ?? "IRAQ_WIDE";
   return item.region === "KURDISTAN" ? "KURDISTAN_REGION" : "IRAQ_WIDE";
