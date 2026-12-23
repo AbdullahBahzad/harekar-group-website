@@ -865,7 +865,9 @@
       "console": "Console",
       "team": "Team",
       "texts": "All texts",
-      "offices": "Offices"
+      "offices": "Offices",
+      "hideMenu": "Hide menu",
+      "showMenu": "Show menu"
     },
     "common": {
       "save": "Save",

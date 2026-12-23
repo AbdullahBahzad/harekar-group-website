@@ -193,6 +193,7 @@ export default function ConsoleRail({
   restrictedToReports,
   locale,
   signOutAction,
+  initialCollapsed = false,
 }: {
   counts: Record<string, number>;
   operatorLabel: string;
@@ -205,12 +206,20 @@ export default function ConsoleRail({
   restrictedToReports?: boolean;
   locale: string;
   signOutAction: (formData: FormData) => void | Promise<void>;
+  /** The desktop rail folded to icons, as the operator last left it (cookie). */
+  initialCollapsed?: boolean;
 }) {
   const t = useTranslations("admin");
   const pathname = usePathname();
   const router = useRouter();
   const activeLocale = useLocale() as Locale;
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    document.cookie = `admin-rail=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
+  };
 
   const visibleGroups = restrictedToReports
     ? groups.filter((group) => group.labelKey === "sources")
@@ -231,13 +240,15 @@ export default function ConsoleRail({
     </Link>
   );
 
-  const nav = (onNavigate?: () => void) => (
-    <nav className="flex flex-1 flex-col gap-5 overflow-y-auto">
+  const nav = (onNavigate?: () => void, compact = false) => (
+    <nav className={cn("flex flex-1 flex-col overflow-y-auto", compact ? "gap-2" : "gap-5")}>
       {visibleGroups.map((group) => (
-        <div key={group.labelKey}>
-          <p className="text-bone/60 px-3 pb-1.5 text-[11px] tracking-[0.14em] uppercase">
-            {t(`nav.groups.${group.labelKey}`)}
-          </p>
+        <div key={group.labelKey} className={compact ? "border-bone/12 border-t pt-2 first:border-t-0 first:pt-0" : undefined}>
+          {!compact && (
+            <p className="text-bone/60 px-3 pb-1.5 text-[11px] tracking-[0.14em] uppercase">
+              {t(`nav.groups.${group.labelKey}`)}
+            </p>
+          )}
           <div className="flex flex-col gap-0.5">
             {group.stations.map((station) => {
               const active = isActive(station.href);
@@ -249,8 +260,11 @@ export default function ConsoleRail({
                   href={station.href}
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
+                  title={compact ? t(`nav.${station.labelKey}`) : undefined}
+                  aria-label={compact ? t(`nav.${station.labelKey}`) : undefined}
                   className={cn(
-                    "flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-150",
+                    "relative flex min-h-11 items-center gap-3 rounded-lg py-2 text-sm transition-colors duration-150",
+                    compact ? "justify-center px-0" : "px-3",
                     active
                       ? "bg-gold/12 text-gold"
                       : "text-bone/70 hover:text-bone hover:bg-bone/[0.05]",
@@ -259,10 +273,13 @@ export default function ConsoleRail({
                   <span className={cn("size-5 shrink-0", active ? "text-gold" : "text-bone/50")}>
                     {station.icon}
                   </span>
-                  <span className="flex-1 truncate">
-                    {t(`nav.${station.labelKey}`)}
-                  </span>
-                  {count > 0 && (
+                  {!compact && (
+                    <span className="flex-1 truncate">
+                      {t(`nav.${station.labelKey}`)}
+                    </span>
+                  )}
+                  {count > 0 && compact && <span className="bg-gold absolute end-1.5 top-1.5 size-2 rounded-full" aria-hidden />}
+                  {count > 0 && !compact && (
                     <span
                       className="bg-gold/15 text-gold rounded-full px-1.5 py-0.5 text-xs tabular-nums"
                       aria-label={t("nav.badge", { count })}
@@ -324,10 +341,35 @@ export default function ConsoleRail({
   return (
     <>
       {/* ---- desktop / tablet: persistent sidebar ---- */}
-      <aside className="tone-navy border-bone/12 bg-ink sticky top-0 hidden h-svh w-64 shrink-0 flex-col gap-6 border-e p-4 md:flex">
-        {brand}
-        {nav()}
-        {footer()}
+      <aside
+        className={cn(
+          "tone-navy border-bone/12 bg-ink sticky top-0 hidden h-svh shrink-0 flex-col border-e md:flex",
+          collapsed ? "w-16 gap-4 px-2 py-4" : "w-64 gap-6 p-4",
+        )}
+      >
+        <div className={cn("flex items-center", collapsed ? "flex-col gap-3" : "justify-between gap-2")}>
+          {collapsed ? (
+            <Link href="/admin" aria-label={t("brand")}>
+              <Image src="/harekar-mark.png" alt="" width={488} height={207} className="h-5 w-auto" />
+            </Link>
+          ) : (
+            brand
+          )}
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-expanded={!collapsed}
+            title={t(collapsed ? "nav.showMenu" : "nav.hideMenu")}
+            aria-label={t(collapsed ? "nav.showMenu" : "nav.hideMenu")}
+            className="border-bone/20 text-bone/60 hover:border-gold hover:text-gold flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors"
+          >
+            <span aria-hidden className={cn("inline-block text-sm leading-none", collapsed ? "rtl:rotate-180" : "ltr:rotate-180")}>
+              »
+            </span>
+          </button>
+        </div>
+        {nav(undefined, collapsed)}
+        {!collapsed && footer()}
       </aside>
 
       {/* ---- phone: sticky top bar + slide-in drawer ---- */}

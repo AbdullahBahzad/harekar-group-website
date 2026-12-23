@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import {
   getMessages,
@@ -68,6 +69,7 @@ export default async function AdminLayout({
    * extra kilobytes cost nothing.
    */
   const consoleMessages = await getMessages();
+  const railCollapsed = (await cookies()).get("admin-rail")?.value === "collapsed";
 
   /*
    * Badge counts for the rail. Counted here rather than in each page so the
@@ -107,6 +109,7 @@ export default async function AdminLayout({
           restrictedToReports={!operator.isAdmin}
           locale={locale}
           signOutAction={signOutOperator}
+          initialCollapsed={railCollapsed}
         />
 
         <div className="min-w-0 flex-1">
