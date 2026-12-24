@@ -22,6 +22,7 @@ import {
 import { THREAT_LEVELS, type GovernorateKey, type ThreatLevel } from "@/lib/report-shape";
 import type { PresetSummary } from "@/lib/report-presets";
 import { loadPresets, presetAction, renderDraft } from "@/app/[locale]/admin/sources/editor-actions";
+import { deleteReportLogo, replaceReportLogo, uploadReportLogo } from "@/app/[locale]/admin/sources/settings-actions";
 import { ElementPanel, ImagePicker, uploadImage, type ElementView } from "./elements";
 import { CoverPage, PageView, sectionsOf, titleOf, type Mode, type PageCtx } from "./pages";
 
@@ -91,6 +92,8 @@ export default function ReportEditor(props: ReportEditorProps) {
   const [scale, setScale] = useState(1.2);
   const [withSources, setWithSources] = useState(true);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  // The logo library, changed here too (upload, replace, delete).
+  const [logos, setLogos] = useState<{ id: string; name: string; v?: number }[]>(props.logos);
   // Full screen covers the admin menu; hiding the side panels gives the page the whole width.
   const [full, setFull] = useState(false);
   const [panels, setPanels] = useState(true);
@@ -305,7 +308,7 @@ export default function ReportEditor(props: ReportEditorProps) {
     updateDesign,
     updateElement,
     clients: props.clients,
-    logos: props.logos,
+    logos,
     acronymCount: props.acronymCount,
   };
 
@@ -361,6 +364,18 @@ export default function ReportEditor(props: ReportEditorProps) {
           </select>
           {designDirty && <span className="text-status-elevated text-[11px]">{t("presets.unsaved")}</span>}
         </label>
+        {view !== "design" && (
+          <button
+            type="button"
+            className={btn}
+            onClick={() => {
+              setView("design");
+              setSelected(null);
+            }}
+          >
+            {t("presets.manage")}
+          </button>
+        )}
 
         <button type="button" onClick={undo} disabled={history.past.length === 0} className={btn} title={t("undo")} aria-label={t("undo")}>
           ↶
@@ -569,7 +584,9 @@ export default function ReportEditor(props: ReportEditorProps) {
                 design={design}
                 dirty={designDirty}
                 canEdit={canEdit}
-                logos={props.logos}
+                logos={logos}
+                setLogos={setLogos}
+                onDiscard={() => setEdited(null)}
                 onDesign={(next) => updateDesign(() => next)}
                 onPick={pickPreset}
                 act={act}
@@ -607,6 +624,8 @@ function DesignPanel({
   dirty,
   canEdit,
   logos,
+  setLogos,
+  onDiscard,
   onDesign,
   onPick,
   act,
@@ -618,7 +637,9 @@ function DesignPanel({
   design: PresetDesign;
   dirty: boolean;
   canEdit: boolean;
-  logos: { id: string; name: string }[];
+  logos: { id: string; name: string; v?: number }[];
+  setLogos: (fn: (logos: { id: string; name: string; v?: number }[]) => { id: string; name: string; v?: number }[]) => void;
+  onDiscard: () => void;
   onDesign: (next: PresetDesign) => void;
   onPick: (p: PresetSummary) => void;
   act: (action: Parameters<typeof presetAction>[0], input: Omit<Parameters<typeof presetAction>[1], "kind">) => Promise<Awaited<ReturnType<typeof presetAction>> | null>;
@@ -644,58 +665,75 @@ function DesignPanel({
   return (
     <div className="space-y-2">
       {!canEdit && <p className="border-status-elevated/40 text-status-elevated border bg-white p-2 text-xs">{t("presets.adminOnly")}</p>}
+      {canEdit && current && dirty && (
+        <div className="border-gold space-y-1.5 border bg-[#fbf6e6] p-2">
+          <p className="text-bone/80 text-[11px] font-semibold">{t("presets.changed", { name: current.name })}</p>
+          <div className="flex flex-wrap gap-1">
+            <button
+              type="button"
+              className="bg-gold text-ink min-h-8 px-2 text-[11px] font-semibold"
+              onClick={async () => {
+                const r = await act("save", { id: current.id, design });
+                if (r && r.status === "ok" && r.preset) onSaved(r.preset);
+              }}
+            >
+              {t("presets.update", { name: current.name })}
+            </button>
+            <button type="button" className={small} onClick={onDiscard}>
+              {t("presets.discardChanges")}
+            </button>
+          </div>
+          <p className="text-bone/50 text-[10px]">{t("presets.updateNote")}</p>
+        </div>
+      )}
+
       {group(
         "gallery",
         <>
           <ul className="space-y-1">
             {presets.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => onPick(p)}
-                  className={`flex w-full items-center gap-1 border px-2 py-1.5 text-start text-xs ${current?.id === p.id ? "border-gold bg-[#fbf6e6]" : "border-bone/14 hover:border-gold"}`}
-                >
-                  <span className="flex-1 truncate">
-                    {p.isDefault && <span title={t("presets.default")}>★ </span>}
-                    {p.name}
-                  </span>
+              <li key={p.id} className={`border ${current?.id === p.id ? "border-gold bg-[#fbf6e6]" : "border-bone/14"}`}>
+                <button type="button" onClick={() => onPick(p)} className="flex w-full items-center gap-1 px-2 pt-1.5 text-start text-xs hover:text-[#8a6d1f]">
+                  <span className="flex-1 truncate font-medium">{p.name}</span>
+                  {p.isDefault && <span className="bg-gold text-ink rounded px-1 text-[9px] font-semibold">★ {t("presets.default")}</span>}
                   <span className="text-bone/45 text-[10px]">v{p.version}</span>
                 </button>
+                <div className="flex flex-wrap items-center gap-1 px-2 pt-0.5 pb-1.5 text-[10px]">
+                  {current?.id === p.id ? (
+                    <span className="text-bone/55">{t("presets.inUse")}</span>
+                  ) : (
+                    <button type="button" className="text-gold-deep underline" onClick={() => onPick(p)}>
+                      {t("presets.use")}
+                    </button>
+                  )}
+                  {canEdit && !p.isDefault && (
+                    <button type="button" className="text-gold-deep underline" onClick={() => act("setDefault", { id: p.id })}>
+                      ★ {t("presets.setDefault")}
+                    </button>
+                  )}
+                  {canEdit && presets.length > 1 && (
+                    <button
+                      type="button"
+                      className="text-red-700 underline"
+                      onClick={async () => {
+                        const note = p.isDefault ? `\n\n${t("presets.deleteDefaultNote")}` : "";
+                        if (!window.confirm(t("presets.confirmDelete", { name: p.name }) + note)) return;
+                        const r = await act("delete", { id: p.id });
+                        if (r?.status === "ok" && current?.id === p.id) {
+                          const fallback = r.presets.find((x) => x.isDefault) ?? r.presets[0];
+                          if (fallback) onPick(fallback);
+                        }
+                      }}
+                    >
+                      {t("presets.delete")}
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
           {canEdit && current && (
             <div className="space-y-1.5 pt-1">
-              <div className="flex flex-wrap gap-1">
-                <button
-                  type="button"
-                  className={small}
-                  disabled={!dirty}
-                  onClick={async () => {
-                    const r = await act("save", { id: current.id, design });
-                    if (r && r.status === "ok" && r.preset) onSaved(r.preset);
-                  }}
-                >
-                  {t("presets.save")}
-                </button>
-                <button type="button" className={small} disabled={current.isDefault} onClick={() => act("setDefault", { id: current.id })}>
-                  ★ {t("presets.setDefault")}
-                </button>
-                <button
-                  type="button"
-                  className={small}
-                  disabled={current.isDefault}
-                  title={current.isDefault ? t("presets.cannotDeleteDefault") : undefined}
-                  onClick={async () => {
-                    if (!window.confirm(t("presets.confirmDelete", { name: current.name }))) return;
-                    const r = await act("delete", { id: current.id });
-                    const fallback = r?.status === "ok" ? r.presets.find((p) => p.isDefault) : null;
-                    if (fallback) onPick(fallback);
-                  }}
-                >
-                  {t("presets.delete")}
-                </button>
-              </div>
               <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("presets.namePlaceholder")} className={input} />
               <div className="flex flex-wrap gap-1">
                 <button
@@ -808,22 +846,33 @@ function DesignPanel({
               <span className="text-bone/60">{t("cover.title")}</span>
               <textarea value={design.coverTitle} rows={3} onChange={(e) => onDesign({ ...design, coverTitle: e.target.value })} className={input} />
             </label>
-            <label className="block space-y-0.5">
-              <span className="text-bone/60">{t("harekarLogo")}</span>
-              <select value={design.harekarLogoId ?? ""} onChange={(e) => onDesign({ ...design, harekarLogoId: e.target.value || null })} className={input}>
-                <option value="">{t("originalLogo")}</option>
-                {logos.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <span className="text-bone/60 block">{t("coverPhoto")}</span>
-            <ImagePicker label={t("cover.replacePhoto")} onPicked={(image) => onDesign({ ...design, coverPhotoId: image.id })} />
-            {design.coverPhotoId && (
-              <button type="button" className="text-gold-deep text-[11px] underline" onClick={() => onDesign({ ...design, coverPhotoId: null })}>
-                {t("useSettingsPhoto")}
+            <LogoLibrary design={design} onDesign={onDesign} logos={logos} setLogos={setLogos} />
+            <span className="text-bone/60 block pt-1">{t("coverPhoto")}</span>
+            <ImagePicker label={t("cover.replacePhoto")} onPicked={(image) => onDesign({ ...design, coverPhotoId: image.id, coverPhotoOff: false })} />
+            <div className="flex flex-wrap gap-x-3 gap-y-1">
+              {design.coverPhotoId && (
+                <button type="button" className="text-gold-deep text-[11px] underline" onClick={() => onDesign({ ...design, coverPhotoId: null })}>
+                  {t("useSettingsPhoto")}
+                </button>
+              )}
+              {design.coverPhotoOff ? (
+                <button type="button" className="text-gold-deep text-[11px] underline" onClick={() => onDesign({ ...design, coverPhotoOff: false })}>
+                  {t("cover.showPhoto")}
+                </button>
+              ) : (
+                <button type="button" className="text-[11px] text-red-700 underline" onClick={() => onDesign({ ...design, coverPhotoOff: true, coverPhotoId: null })}>
+                  {t("cover.removePhoto")}
+                </button>
+              )}
+            </div>
+            <p className="text-bone/50 pt-1 text-[11px]">{t("cover.moveHint")}</p>
+            {(design.logoBox || design.clientLogoBox || design.photoBox) && (
+              <button
+                type="button"
+                className="text-gold-deep text-[11px] underline"
+                onClick={() => onDesign({ ...design, logoBox: null, clientLogoBox: null, photoBox: null })}
+              >
+                {t("cover.resetAllPlaces")}
               </button>
             )}
           </>,
@@ -923,6 +972,114 @@ function PagesEditor({
           </button>
         ))}
       <p className="text-bone/45 px-1 pt-1 text-[11px]">{t("pagesSaved")}</p>
+    </div>
+  );
+}
+
+/**
+ * The Harekar logo of a design: the original or one from the logo library.
+ * Upload adds a logo (and uses it), Replace puts a new picture in a library
+ * logo (every design using it changes), Delete takes it out of the library
+ * (designs using it fall back to the original).
+ */
+function LogoLibrary({
+  design,
+  onDesign,
+  logos,
+  setLogos,
+}: {
+  design: PresetDesign;
+  onDesign: (next: PresetDesign) => void;
+  logos: { id: string; name: string; v?: number }[];
+  setLogos: (fn: (logos: { id: string; name: string; v?: number }[]) => { id: string; name: string; v?: number }[]) => void;
+}) {
+  const t = useTranslations("admin.reports.editor");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const current = logos.find((l) => l.id === design.harekarLogoId) ?? null;
+
+  async function send(file: File | undefined, replaceId?: string) {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const form = new FormData();
+      form.set("file", file);
+      if (replaceId) form.set("id", replaceId);
+      else form.set("name", file.name.replace(/\.[a-z0-9]+$/i, "").slice(0, 80));
+      const result = replaceId ? await replaceReportLogo(form) : await uploadReportLogo(form);
+      if (result.status !== "ok") return setError(t(`logo.errors.${result.reason}`));
+      // A new number in the picture's address, so the browser shows the new picture, not its cached copy.
+      if (replaceId) setLogos((list) => list.map((l) => (l.id === replaceId ? { ...l, v: (l.v ?? 0) + 1 } : l)));
+      else {
+        setLogos((list) => [...list, result.logo]);
+        onDesign({ ...design, harekarLogoId: result.logo.id });
+      }
+    } catch {
+      setError(t("logo.errors.failed"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const fileButton = (label: string, onFile: (file: File | undefined) => void) => (
+    <label className={`text-gold-deep cursor-pointer text-[11px] underline ${busy ? "pointer-events-none opacity-50" : ""}`}>
+      {label}
+      <input type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
+    </label>
+  );
+
+  return (
+    <div className="space-y-1">
+      <span className="text-bone/60 block">{t("harekarLogo")}</span>
+      <div className="flex items-center gap-2">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={current ? `/api/admin/report-logos/${current.id}${current.v ? `?v=${current.v}` : ""}` : "/pdf/harekar-guarding-logo.png"}
+          alt=""
+          className="border-bone/14 h-10 w-20 border bg-white object-contain p-0.5"
+        />
+        <select
+          value={design.harekarLogoId ?? ""}
+          onChange={(e) => onDesign({ ...design, harekarLogoId: e.target.value || null })}
+          className="border-bone/16 bg-white text-bone focus:border-gold min-w-0 flex-1 border px-2 py-1.5 text-xs outline-none"
+        >
+          <option value="">{t("originalLogo")}</option>
+          {logos.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1">
+        {fileButton(t("logo.upload"), (file) => void send(file))}
+        {current && fileButton(t("logo.replace"), (file) => void send(file, current.id))}
+        {current && (
+          <button
+            type="button"
+            className="text-[11px] text-red-700 underline"
+            disabled={busy}
+            onClick={async () => {
+              if (!window.confirm(t("logo.confirmDelete", { name: current.name }))) return;
+              setBusy(true);
+              try {
+                await deleteReportLogo(current.id);
+                setLogos((list) => list.filter((l) => l.id !== current.id));
+                onDesign({ ...design, harekarLogoId: null });
+              } catch {
+                setError(t("logo.errors.failed"));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {t("logo.delete")}
+          </button>
+        )}
+      </div>
+      {busy && <p className="text-bone/50 text-[11px]">{t("logo.working")}</p>}
+      {error && <p className="text-[11px] text-red-700">{error}</p>}
     </div>
   );
 }

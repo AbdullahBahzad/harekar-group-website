@@ -9,7 +9,7 @@ import { clientLogoOverride, harekarLogoFor, type LogoChoice } from "@/lib/repor
 import { loadCoverPhoto, loadReportSettings } from "@/lib/report-settings-store";
 import { designForLayout } from "@/lib/report-presets";
 import type { Prisma } from "@prisma/client";
-import { EMPTY_LAYOUT, imageIdsOf, isPeriodKind, printedPages, resolveLayout, type PresetDesign } from "@/lib/report-design";
+import { EMPTY_LAYOUT, coverBoxesOf, imageIdsOf, isPeriodKind, printedPages, resolveLayout, type PresetDesign } from "@/lib/report-design";
 import { fullMatrix, resolveDraft, type ReportDraft } from "@/lib/report-draft";
 import { storableRich } from "@/lib/rich-text";
 import type { ReportStyle } from "@/lib/report-style";
@@ -114,7 +114,12 @@ export async function renderDraftPdf(draft: ReportDraft, options: RenderDraftOpt
 
   // Cover photo: this report's, else the design's, else Report settings' upload, else the template's.
   const photoId = layout.coverPhotoId ?? design.coverPhotoId;
-  const coverPhoto = (photoId && images.get(photoId)?.data) || (await loadCoverPhoto())?.data || (await readFile(COVER_PHOTO_PATH));
+  // A photo picked for this report always prints; otherwise the design can have none.
+  const coverPhoto =
+    !layout.coverPhotoId && design.coverPhotoOff
+      ? null
+      : (photoId && images.get(photoId)?.data) || (await loadCoverPhoto())?.data || (await readFile(COVER_PHOTO_PATH));
+  const boxes = coverBoxesOf(design, draft.kind);
 
   const client = isPeriodKind(draft.kind) ? await loadReportClient(draft.clientId) : null;
   // Client logo: a per-download choice wins; then this report's choice (off by default);
@@ -211,6 +216,7 @@ export async function renderDraftPdf(draft: ReportDraft, options: RenderDraftOpt
       withSources: options.withSources,
       logo,
       coverPhoto,
+      boxes,
       clientLogo,
       acronyms,
       emergency: design.emergency.line,
@@ -250,6 +256,7 @@ export async function renderDraftPdf(draft: ReportDraft, options: RenderDraftOpt
     settings: cfg,
     logo,
     coverPhoto,
+    boxes,
     clientLogo,
     acronyms,
     pageOrder: printedPages(design),

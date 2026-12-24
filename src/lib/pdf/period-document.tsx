@@ -10,7 +10,7 @@ import { AorMap, type ReportClientInfo } from "./short-summaries-document";
 import { REPORT_FONT, REPORT_INK, REPORT_LINK, REPORT_SHADOW, THREAT_LABEL } from "./report-document";
 import { RichText, hasRichContent } from "./rich-pdf";
 import { AbsoluteElements, FlowElements, storyAnchorsOn, type ElementContext, type PrintElement } from "./elements-pdf";
-import type { CustomPage } from "@/lib/report-design";
+import type { CoverBoxes, CustomPage } from "@/lib/report-design";
 import { orderReportEvents } from "@/lib/report-order";
 import { fillAorSummary, type ReportSettings, type SectionKey } from "@/lib/report-settings";
 import { placesOf } from "@/lib/report-geo";
@@ -61,7 +61,10 @@ export type PeriodPdfProps = {
   client: ReportClientInfo | null;
   withSources: boolean;
   logo: Buffer;
-  coverPhoto: Buffer;
+  /** Null: the design has no cover photo. */
+  coverPhoto: Buffer | null;
+  /** Where the design put the cover's logo, client logo and photo (null client = in the contact block). */
+  boxes?: CoverBoxes;
   /** The adjustable wording and sections, from Report settings. */
   settings: ReportSettings;
   /** "Security trends" lines compared with the previous period (`report-trends.ts`). */
@@ -230,13 +233,13 @@ function Bar({ theme, children }: { theme: Theme; children: string }) {
   );
 }
 
-function LogoCard({ logo, left, top }: { logo: Buffer; left: number; top: number }) {
+function LogoCard({ logo, left, top, width = 214, height = 90 }: { logo: Buffer; left: number; top: number; width?: number; height?: number }) {
   return (
     <>
-      <View style={[styles.logoShadow, { left: left + 4, top: top + 4 }]} />
-      <View style={[styles.logoCard, { left, top }]}>
+      <View style={[styles.logoShadow, { left: left + 4, top: top + 4, width, height }]} />
+      <View style={[styles.logoCard, { left, top, width, height }]}>
         {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
-        <Image src={logo} style={styles.logoImage} />
+        <Image src={logo} style={[styles.logoImage, { width: width - 18, height: height - 10 }]} />
       </View>
     </>
   );
@@ -695,7 +698,11 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
       {/* ---- cover ---- */}
       <Page size="A4" style={{ fontFamily: REPORT_FONT, color: REPORT_INK, position: "relative" }}>
         <RunHead text={runHead} />
-        <LogoCard logo={logo} left={assessment ? 352 : 318} top={44} />
+        {props.boxes ? (
+          <LogoCard logo={logo} left={props.boxes.harekar.x} top={props.boxes.harekar.y} width={props.boxes.harekar.w} height={props.boxes.harekar.h} />
+        ) : (
+          <LogoCard logo={logo} left={assessment ? 352 : 318} top={44} />
+        )}
         <Text
           style={[
             styles.coverTitle,
@@ -735,8 +742,17 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
             WEATHER CONDITIONS: <Text style={styles.bold}>{weather}</Text>
           </Text>
         </View>
-        {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
-        <Image src={coverPhoto} style={[styles.coverPhoto, assessment ? { top: 172, height: 210 } : {}]} />
+        {coverPhoto && (
+          // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>
+          <Image
+            src={coverPhoto}
+            style={
+              props.boxes
+                ? { position: "absolute", left: props.boxes.photo.x, top: props.boxes.photo.y, width: props.boxes.photo.w, height: props.boxes.photo.h, objectFit: "cover" }
+                : [styles.coverPhoto, assessment ? { top: 172, height: 210 } : {}]
+            }
+          />
+        )}
         <View style={[styles.coverRule, { top: 392 }]} />
 
         <View style={[styles.coverLeft, { top: 410, left: 28 }]}>
@@ -771,18 +787,22 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
             <AorMap governorates={aor} items={aorEvents.map((e) => e.item)} area={client?.aorArea} name={client?.aorName} />
           </View>
         )}
-        {assessment && clientLogo && (
+        {clientLogo && props.boxes?.client && (
+          // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>
+          <Image src={clientLogo} style={{ position: "absolute", left: props.boxes.client.x, top: props.boxes.client.y, width: props.boxes.client.w, height: props.boxes.client.h, objectFit: "contain" }} />
+        )}
+        {assessment && clientLogo && !props.boxes?.client && (
           // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>
           <Image src={clientLogo} style={{ position: "absolute", left: 330, top: 440, width: 200, height: 110, objectFit: "contain" }} />
         )}
         <View style={[styles.coverRule, { top: 618 }]} />
 
         <View style={{ position: "absolute", left: 22, top: 632, width: 240 }}>
-          {clientLogo && (
+          {clientLogo && !props.boxes?.client && (
             // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>
             <Image src={clientLogo} style={styles.clientLogo} />
           )}
-          <Text style={[styles.contactText, { marginTop: clientLogo ? 0 : 52 }]}>SECURITY EMERGENCY #</Text>
+          <Text style={[styles.contactText, { marginTop: clientLogo && !props.boxes?.client ? 0 : 52 }]}>SECURITY EMERGENCY #</Text>
           {client?.emergencyNumbers && <Text style={styles.contactText}>{client.emergencyNumbers}</Text>}
         </View>
         <View style={{ position: "absolute", right: 28, top: 632, width: 240, alignItems: "flex-end" }}>

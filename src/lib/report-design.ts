@@ -250,6 +250,49 @@ export function resolveElements(raw: unknown, allowed?: readonly ElementType[]):
 
 /* ---- presets ------------------------------------------------------------------ */
 
+/** A box on the cover, in points from the page's top left. */
+export type LogoBox = { x: number; y: number; w: number; h: number };
+
+export type CoverBoxes = { harekar: LogoBox; client: LogoBox | null; photo: LogoBox };
+
+/** Where the cover's logos and photo sit when the design has not moved them, as the printed covers always had them. */
+export function defaultCoverBoxes(kind: ReportKind, base: DesignBase): CoverBoxes {
+  if (base === "command") {
+    return {
+      harekar: { x: 36, y: 34, w: 160, h: 76 },
+      client: { x: Math.round(PAGE_W - 36 - 120), y: 34, w: 120, h: 76 },
+      photo: { x: 318, y: 178, w: 241, h: 222 },
+    };
+  }
+  if (kind === "DAILY") {
+    return { harekar: { x: 188, y: 6, w: 200, h: 78 }, client: { x: 430, y: 10, w: 140, h: 70 }, photo: { x: 315, y: 95, w: 252, h: 239 } };
+  }
+  // Classic period covers: the logo card top right; the client logo sits in the contact block unless moved.
+  const assessment = kind === "CUSTOM";
+  return {
+    harekar: { x: assessment ? 352 : 318, y: 44, w: 214, h: 90 },
+    client: null,
+    photo: { x: 270, y: assessment ? 172 : 160, w: Math.round(PAGE_W - 18 - 270), h: assessment ? 210 : 222 },
+  };
+}
+
+/** The cover's boxes for a design: where it put them, else the defaults. */
+export function coverBoxesOf(design: Pick<PresetDesign, "base" | "logoBox" | "clientLogoBox" | "photoBox">, kind: ReportKind): CoverBoxes {
+  const d = defaultCoverBoxes(kind, design.base);
+  return { harekar: design.logoBox ?? d.harekar, client: design.clientLogoBox ?? d.client, photo: design.photoBox ?? d.photo };
+}
+
+function logoBox(raw: unknown): LogoBox | null {
+  if (!raw || typeof raw !== "object") return null;
+  const b = raw as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : NaN);
+  const w = Math.min(PAGE_W, Math.max(24, n(b.w)));
+  const h = Math.min(PAGE_H, Math.max(16, n(b.h)));
+  const x = Math.min(PAGE_W - w, Math.max(0, n(b.x)));
+  const y = Math.min(PAGE_H - h, Math.max(0, n(b.y)));
+  return [x, y, w, h].every(Number.isFinite) ? { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) } : null;
+}
+
 export type PresetDesign = {
   base: DesignBase;
   style: ReportStyle;
@@ -264,6 +307,14 @@ export type PresetDesign = {
   contactBlock: string;
   coverPhotoId: string | null;
   harekarLogoId: string | null;
+  /** Where the Harekar logo sits on the cover; null = its usual place. */
+  logoBox: LogoBox | null;
+  /** Where the client's logo sits on the cover; null = its usual place. */
+  clientLogoBox: LogoBox | null;
+  /** Where the cover photo sits; null = its usual place. */
+  photoBox: LogoBox | null;
+  /** No cover photo at all. */
+  coverPhotoOff: boolean;
   pages: PageSetting[];
   pageTitles: Record<string, string>;
   customPages: CustomPage[];
@@ -319,6 +370,10 @@ export function defaultDesign(kind: ReportKind, base: DesignBase): PresetDesign 
     contactBlock: DEFAULT_CONTACT_BLOCK,
     coverPhotoId: null,
     harekarLogoId: null,
+    logoBox: null,
+    clientLogoBox: null,
+    photoBox: null,
+    coverPhotoOff: false,
     pages: builtInPages(kind, base).map((key) => ({ key, show: true })),
     pageTitles: Object.fromEntries(builtInPages(kind, base).map((key) => [key, DEFAULT_PAGE_TITLES[key] ?? key])),
     customPages: [],
@@ -367,6 +422,10 @@ export function resolveDesign(raw: unknown, kind: ReportKind): PresetDesign {
     contactBlock: str(s.contactBlock, 1000, d.contactBlock),
     coverPhotoId: typeof s.coverPhotoId === "string" && ID.test(s.coverPhotoId) ? s.coverPhotoId : null,
     harekarLogoId: typeof s.harekarLogoId === "string" && ID.test(s.harekarLogoId) ? s.harekarLogoId : null,
+    logoBox: logoBox(s.logoBox),
+    clientLogoBox: logoBox(s.clientLogoBox),
+    photoBox: logoBox(s.photoBox),
+    coverPhotoOff: s.coverPhotoOff === true,
     pages,
     pageTitles: Object.fromEntries(builtIn.map((key) => [key, str(titles[key], 120, d.pageTitles[key] ?? key)])),
     customPages,

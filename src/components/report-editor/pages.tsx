@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import EventEditor from "@/components/admin/EventEditor";
@@ -14,8 +14,10 @@ import {
   MATRIX_GROUPS,
   PAGE_H,
   PAGE_W,
+  coverBoxesOf,
   isFixedPage,
   isPeriodKind,
+  type LogoBox,
   type PresetDesign,
   type ReportElement,
 } from "@/lib/report-design";
@@ -56,7 +58,8 @@ export type PageCtx = {
   updateDesign: (fn: (d: PresetDesign) => PresetDesign) => void;
   updateElement: (id: string, patch: Partial<ReportElement>) => void;
   clients: { id: string; name: string; hasLogo: boolean }[];
-  logos: { id: string; name: string }[];
+  /** The logo library; `v` changes when a logo's picture was replaced here (fresh copy, not the cached one). */
+  logos: { id: string; name: string; v?: number }[];
   acronymCount: number;
 };
 
@@ -205,6 +208,94 @@ function ThreatChip({ level, colors }: { level: ThreatLevel; colors: Record<Thre
 
 /* ---- cover ---------------------------------------------------------------------- */
 
+/**
+ * A logo or the photo on the cover. In Design mode it can be dragged and
+ * resized (corner handle), and shows its own small toolbar on hover; the
+ * box is kept in points, like the printed cover.
+ */
+function CoverBox({
+  box,
+  scale,
+  movable,
+  onChange,
+  toolbar,
+  className = "",
+  style,
+  label,
+  children,
+}: {
+  box: LogoBox;
+  scale: number;
+  movable: boolean;
+  onChange: (box: LogoBox) => void;
+  toolbar?: ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+  label: string;
+  children: ReactNode;
+}) {
+  const t = useTranslations("admin.reports.editor");
+  const start = useRef<{ px: number; py: number; box: LogoBox; mode: "move" | "size" } | null>(null);
+  const [live, setLive] = useState<LogoBox | null>(null);
+  const b = live ?? box;
+  const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+  function down(event: ReactPointerEvent, mode: "move" | "size") {
+    if (!movable) return;
+    // Buttons in the toolbar work as buttons, not as handles.
+    if ((event.target as HTMLElement).closest("button, input, label")) return;
+    event.stopPropagation();
+    (event.target as HTMLElement).setPointerCapture(event.pointerId);
+    start.current = { px: event.clientX, py: event.clientY, box, mode };
+  }
+  function move(event: ReactPointerEvent) {
+    const s0 = start.current;
+    if (!s0) return;
+    const dx = (event.clientX - s0.px) / scale;
+    const dy = (event.clientY - s0.py) / scale;
+    const o = s0.box;
+    setLive(
+      s0.mode === "move"
+        ? { ...o, x: clamp(o.x + dx, 0, PAGE_W - o.w), y: clamp(o.y + dy, 0, PAGE_H - o.h) }
+        : { ...o, w: clamp(o.w + dx, 24, PAGE_W - o.x), h: clamp(o.h + dy, 16, PAGE_H - o.y) },
+    );
+  }
+  function up() {
+    if (start.current && live) onChange({ x: Math.round(live.x), y: Math.round(live.y), w: Math.round(live.w), h: Math.round(live.h) });
+    start.current = null;
+    setLive(null);
+  }
+
+  return (
+    <div
+      onPointerDown={(e) => down(e, "move")}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      aria-label={label}
+      title={movable ? t("cover.dragHint") : undefined}
+      className={`group absolute ${movable ? "cursor-move hover:outline-1 hover:outline-dashed hover:outline-[#c9a24a]" : ""} ${live ? "outline-2 outline-[#c9a24a] outline-solid" : ""} ${className}`}
+      style={{ left: b.x * scale, top: b.y * scale, width: b.w * scale, height: b.h * scale, touchAction: movable ? "none" : undefined, zIndex: movable ? 20 : undefined, ...style }}
+    >
+      {children}
+      {toolbar && (
+        <div className="absolute start-0 top-full z-40 mt-0.5 hidden flex-wrap gap-1 font-sans text-[10px] group-hover:flex">{toolbar}</div>
+      )}
+      {movable && (
+        <span
+          onPointerDown={(e) => down(e, "size")}
+          onPointerMove={move}
+          onPointerUp={up}
+          className="absolute -right-1.5 -bottom-1.5 hidden h-3 w-3 cursor-nwse-resize border border-white bg-[#c9a24a] group-hover:block"
+          aria-label={t("element.resize")}
+        />
+      )}
+    </div>
+  );
+}
+
+const boxButton = "rounded border border-black/15 bg-white px-1.5 py-0.5 text-[10px] whitespace-nowrap text-[#8a6d1f] shadow-sm hover:bg-[#fbf6e6]";
+
 export function CoverPage({ ctx }: { ctx: PageCtx }) {
   const t = useTranslations("admin.reports.editor");
   const a = useTranslations("admin.reports");
@@ -218,7 +309,8 @@ export function CoverPage({ ctx }: { ctx: PageCtx }) {
   const title = draft.layout.title ?? design.coverTitle;
   const photoId = draft.layout.coverPhotoId ?? design.coverPhotoId;
   const photo = photoId ? imageUrl(photoId) : "/api/admin/report-settings/photo";
-  const logo = design.harekarLogoId ? `/api/admin/report-logos/${design.harekarLogoId}` : "/pdf/harekar-guarding-logo.png";
+  const logoV = ctx.logos.find((l) => l.id === design.harekarLogoId)?.v;
+  const logo = design.harekarLogoId ? `/api/admin/report-logos/${design.harekarLogoId}${logoV ? `?v=${logoV}` : ""}` : "/pdf/harekar-guarding-logo.png";
   const clientLogo = draft.layout.clientLogo;
   const clientLogoUrl = clientLogo
     ? "imageId" in clientLogo
@@ -228,21 +320,22 @@ export function CoverPage({ ctx }: { ctx: PageCtx }) {
   const dateLabel = period ? `${draft.from} – ${draft.to}` : draft.date;
   const [logoMenu, setLogoMenu] = useState(false);
   const p = (n: number) => n * s;
+  const designing = mode === "design";
+  const boxes = coverBoxesOf(design, draft.kind);
+  // A classic period cover keeps the client logo in its contact block until the design moves it.
+  const clientBox: LogoBox = boxes.client ?? { x: 22, y: 570, w: 150, h: 50 };
+  const photoOff = design.coverPhotoOff && !draft.layout.coverPhotoId;
+  const setDesign = (patch: Partial<PresetDesign>) => ctx.updateDesign((d) => ({ ...d, ...patch }));
   // Where things sit, in points, as in the printed covers (report-document / command-document).
+  // The logos and the photo are the design's boxes (`coverBoxesOf`), drawn by CoverBox below.
   const at = command
     ? {
-        logo: { left: p(28), top: p(22), width: p(120), height: p(70) },
-        client: { right: p(28), top: p(22), width: p(110), height: p(70) },
-        title: { right: p(28), left: p(160), top: p(98) },
-        posture: { left: p(28), right: p(28), top: p(200) },
-        photo: { left: p(28), right: p(28), top: p(period ? 340 : 318), height: p(170) },
+        title: { right: p(clientLogoUrl ? 170 : 36), left: p(214), top: p(36) },
+        posture: { left: p(36), top: p(178), width: p(262) },
       }
     : {
-        logo: { left: p(188), top: p(6), width: p(200), height: p(78) },
-        client: { left: p(430), top: p(10), width: p(140), height: p(70) },
         title: { left: p(37), top: p(92), width: p(270) },
         posture: { left: p(28), top: p(158), width: p(280) },
-        photo: { left: p(315), top: p(95), width: p(252), height: p(239) },
       };
   const threats: [keyof ReportDraft, string][] = [
     ["kurdistanThreat", a("kurdistanThreat")],
@@ -284,16 +377,51 @@ export function CoverPage({ ctx }: { ctx: PageCtx }) {
       {command && (
         <div className="absolute inset-x-0 top-0" style={{ height: p(150), background: design.dark, borderBottom: `${p(3)}px solid ${design.accent}` }} />
       )}
-      {!command && <div className="absolute" style={{ left: p(192), top: p(10), width: p(200), height: p(78), background: "#d9d9d9" }} />}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={logo} alt="Harekar" className="absolute bg-white object-contain" style={{ ...at.logo, padding: p(4) }} />
+      {/* Harekar logo: moved and resized in Design mode */}
+      <CoverBox
+        box={boxes.harekar}
+        scale={s}
+        movable={designing}
+        onChange={(box) => setDesign({ logoBox: box })}
+        label={t("cover.harekarLogo")}
+        style={command ? undefined : { boxShadow: `${p(4)}px ${p(4)}px 0 #d9d9d9` }}
+        className="bg-white"
+        toolbar={
+          designing && design.logoBox ? (
+            <button type="button" className={boxButton} onClick={() => setDesign({ logoBox: null })}>
+              {t("cover.resetPlace")}
+            </button>
+          ) : null
+        }
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={logo} alt="Harekar" draggable={false} className="h-full w-full object-contain" style={{ padding: p(4) }} />
+      </CoverBox>
 
-      {/* client logo: off by default */}
-      <div className="absolute" style={at.client}>
+      {/* client logo: off by default; its place is the design's */}
+      <CoverBox
+        box={clientBox}
+        scale={s}
+        movable={designing}
+        onChange={(box) => setDesign({ clientLogoBox: box })}
+        label={t("cover.clientLogoPlace")}
+        toolbar={
+          designing && design.clientLogoBox ? (
+            <button type="button" className={boxButton} onClick={() => setDesign({ clientLogoBox: null })}>
+              {t("cover.resetPlace")}
+            </button>
+          ) : null
+        }
+      >
+        {designing && !clientLogoUrl && (
+          <div className="flex h-full w-full items-center justify-center border border-dashed border-[#c9a24a] bg-white/70 text-center font-sans text-[10px] text-[#8a6d1f]">
+            {t("cover.clientLogoPlace")}
+          </div>
+        )}
         {clientLogoUrl ? (
           <div className="group relative h-full w-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={clientLogoUrl} alt="" className="h-full w-full object-contain" />
+            <img src={clientLogoUrl} alt="" draggable={false} className="h-full w-full object-contain" />
             {edit && (
               <button
                 type="button"
@@ -344,7 +472,7 @@ export function CoverPage({ ctx }: { ctx: PageCtx }) {
             </div>
           )
         )}
-      </div>
+      </CoverBox>
 
       {/* title */}
       <div className={`absolute ${command ? "text-end" : ""}`} style={at.title}>
@@ -437,20 +565,57 @@ export function CoverPage({ ctx }: { ctx: PageCtx }) {
         ))}
       </datalist>
 
-      {/* cover photo */}
-      <div className="group absolute overflow-hidden" style={at.photo}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo} alt="" className="h-full w-full object-cover" />
-        {(edit || mode === "design") && (
-          <div className="absolute inset-x-2 bottom-2 hidden font-sans group-hover:block">
-            <ImagePicker
-              compact
-              label={t("cover.replacePhoto")}
-              onPicked={(image) => (edit ? setLayout({ coverPhotoId: image.id }) : ctx.updateDesign((d) => ({ ...d, coverPhotoId: image.id })))}
-            />
-          </div>
-        )}
-      </div>
+      {/* cover photo: moved, resized, replaced or removed in Design mode; replaced for one report in Edit */}
+      {!(photoOff && !designing) && (
+        <CoverBox
+          box={boxes.photo}
+          scale={s}
+          movable={designing}
+          onChange={(box) => setDesign({ photoBox: box })}
+          label={t("coverPhoto")}
+          style={command ? { border: `${p(3)}px solid ${design.dark}` } : { boxShadow: `${p(4)}px ${p(4)}px 0 #d9d9d9` }}
+          toolbar={
+            designing ? (
+              <>
+                {photoOff ? null : (
+                  <button type="button" className={boxButton} onClick={() => setDesign({ coverPhotoOff: true, coverPhotoId: null })}>
+                    {t("cover.removePhoto")}
+                  </button>
+                )}
+                {design.photoBox && (
+                  <button type="button" className={boxButton} onClick={() => setDesign({ photoBox: null })}>
+                    {t("cover.resetPlace")}
+                  </button>
+                )}
+              </>
+            ) : edit && draft.layout.coverPhotoId ? (
+              <button type="button" className={boxButton} onClick={() => setLayout({ coverPhotoId: null })}>
+                {t("cover.usualPhoto")}
+              </button>
+            ) : null
+          }
+        >
+          {photoOff ? (
+            <div className="flex h-full w-full items-center justify-center border border-dashed border-[#c9a24a] bg-white/70 p-2 font-sans">
+              <ImagePicker compact label={t("cover.addPhoto")} onPicked={(image) => setDesign({ coverPhotoId: image.id, coverPhotoOff: false })} />
+            </div>
+          ) : (
+            <div className="h-full w-full overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={photo} alt="" draggable={false} className="h-full w-full object-cover" />
+              {(edit || designing) && (
+                <div className="absolute inset-x-2 bottom-2 hidden font-sans group-hover:block">
+                  <ImagePicker
+                    compact
+                    label={t("cover.replacePhoto")}
+                    onPicked={(image) => (edit ? setLayout({ coverPhotoId: image.id }) : setDesign({ coverPhotoId: image.id, coverPhotoOff: false }))}
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </CoverBox>
+      )}
 
       {command ? (
         <>

@@ -203,12 +203,25 @@ export async function renamePreset(id: string, name: string): Promise<boolean> {
   return done.count > 0;
 }
 
-/** Deletes a preset from the gallery; the default cannot be deleted. Reports that used it keep printing from their saved version. */
-export async function deletePreset(id: string): Promise<"deleted" | "default" | "missing"> {
-  const row = await prisma.reportPreset.findUnique({ where: { id }, select: { isDefault: true, deleted: true } });
+/**
+ * Deletes a preset from the gallery. Deleting the default makes the most
+ * recently changed other design of that kind the default; the last design of
+ * a kind cannot be deleted. Reports that used it keep printing from their
+ * saved version.
+ */
+export async function deletePreset(id: string): Promise<"deleted" | "last" | "missing"> {
+  const row = await prisma.reportPreset.findUnique({ where: { id }, select: { kind: true, isDefault: true, deleted: true } });
   if (!row || row.deleted) return "missing";
-  if (row.isDefault) return "default";
-  await prisma.reportPreset.update({ where: { id }, data: { deleted: true } });
+  const next = await prisma.reportPreset.findFirst({
+    where: { kind: row.kind, deleted: false, id: { not: id } },
+    orderBy: { updatedAt: "desc" },
+    select: { id: true },
+  });
+  if (!next) return "last";
+  await prisma.$transaction([
+    prisma.reportPreset.update({ where: { id }, data: { deleted: true, isDefault: false } }),
+    ...(row.isDefault ? [prisma.reportPreset.update({ where: { id: next.id }, data: { isDefault: true } })] : []),
+  ]);
   return "deleted";
 }
 

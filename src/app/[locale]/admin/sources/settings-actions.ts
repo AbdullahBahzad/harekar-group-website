@@ -176,3 +176,24 @@ export async function deleteAcronym(id: string): Promise<void> {
   await prisma.reportAcronym.deleteMany({ where: { id } });
   revalidatePath("/[locale]/admin/sources", "page");
 }
+
+/** Puts a new picture in a library logo, keeping its name: every design using it shows the new one. */
+export async function replaceReportLogo(formData: FormData): Promise<ReportLogoResult> {
+  await assertReportsAccess();
+  const id = String(formData.get("id") ?? "");
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0 || !PHOTO_TYPES.has(file.type)) return { status: "error", reason: "logoType" };
+  if (file.size > MAX_LOGO_BYTES) return { status: "error", reason: "logoSize" };
+  try {
+    const row = await prisma.reportLogo.update({
+      where: { id },
+      data: { data: new Uint8Array(await file.arrayBuffer()), type: file.type },
+      select: { id: true, name: true },
+    });
+    revalidatePath("/[locale]/admin/sources", "page");
+    return { status: "ok", logo: row };
+  } catch (error) {
+    console.error("Failed to replace report logo", error);
+    return { status: "error", reason: "failed" };
+  }
+}

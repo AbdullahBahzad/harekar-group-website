@@ -1565,7 +1565,17 @@
           "replacePhoto": "Replace photo (drop or click)",
           "summary": "EXECUTIVE SUMMARY",
           "northThreat": "North Iraq threat level",
-          "fromMatrix": "From the matrix"
+          "fromMatrix": "From the matrix",
+          "dragHint": "Drag to move. Drag the corner to resize.",
+          "resetPlace": "Back to its usual place",
+          "clientLogoPlace": "Client logo place",
+          "removePhoto": "Remove the photo",
+          "showPhoto": "Show a photo again",
+          "addPhoto": "Add a cover photo",
+          "usualPhoto": "Use the design’s photo",
+          "moveHint": "In Design mode, drag the Harekar logo, the client logo place and the photo on the cover to move them; drag a corner to resize. Then update the design.",
+          "resetAllPlaces": "Put the logos and photo back in their usual places",
+          "harekarLogo": "Harekar logo"
         },
         "acronyms": {
           "note": "{count} acronyms in the list (change them in the Acronyms panel).",
@@ -1721,7 +1731,8 @@
             "name": "Enter a name first.",
             "default": "The default design cannot be deleted.",
             "missing": "That design no longer exists.",
-            "failed": "Could not change the design. Please try again."
+            "failed": "Could not change the design. Please try again.",
+            "last": "This is the only design for this report type. Make another one before deleting it."
           },
           "done": {
             "save": "Design saved.",
@@ -1731,7 +1742,15 @@
             "delete": "Design deleted.",
             "duplicate": "Design copied.",
             "new": "New design made."
-          }
+          },
+          "manage": "Designs…",
+          "changed": "You changed “{name}”.",
+          "update": "Update “{name}”",
+          "discardChanges": "Discard changes",
+          "updateNote": "Reports already saved keep printing with the version they were made with.",
+          "use": "Use",
+          "inUse": "In use",
+          "deleteDefaultNote": "This is the default design: the most recently changed other design becomes the default."
         },
         "periodTitle": "Period report",
         "periodIntro": "Weekly, monthly, six-month, yearly and custom-dates reports in the report editor. Stories, threat levels and the matrix are pre-filled from the Daily reports; publish to make downloads, the portal and emails print this version.",
@@ -1756,6 +1775,19 @@
           "exitFull": "Exit full screen",
           "hidePanels": "Hide panels",
           "showPanels": "Show panels"
+        },
+        "logo": {
+          "upload": "Upload a new logo",
+          "replace": "Replace this logo’s picture",
+          "delete": "Delete this logo",
+          "working": "Working…",
+          "confirmDelete": "Delete the logo “{name}” from the logo library? Designs that use it go back to the original Harekar logo.",
+          "errors": {
+            "logoType": "Use a PNG or JPG picture.",
+            "logoSize": "The picture is too big (2 MB at most).",
+            "logoName": "Give the logo a name.",
+            "failed": "That did not work. Please try again."
+          }
         }
       },
       "editReport": "Edit",

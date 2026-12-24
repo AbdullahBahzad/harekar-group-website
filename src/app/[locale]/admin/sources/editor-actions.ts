@@ -81,7 +81,7 @@ export async function loadDefaultDesign(kind: string) {
   return defaultDesignFor(kind);
 }
 
-export type PresetResult = { status: "ok"; preset: PresetSummary | null; presets: PresetSummary[] } | { status: "error"; reason: "name" | "default" | "missing" | "failed" };
+export type PresetResult = { status: "ok"; preset: PresetSummary | null; presets: PresetSummary[] } | { status: "error"; reason: "name" | "default" | "last" | "missing" | "failed" };
 
 const cleanName = (value: unknown) => (typeof value === "string" ? value.trim().slice(0, 80) : "");
 

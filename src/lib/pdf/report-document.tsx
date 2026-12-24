@@ -7,7 +7,7 @@ import { RichText, hasRichContent } from "./rich-pdf";
 import { AbsoluteElements, FlowElements, MapSvg, storyAnchorsOn, type ElementContext, type PrintElement } from "./elements-pdf";
 import { tint } from "@/lib/report-map-geometry";
 import { placesOf } from "@/lib/report-geo";
-import { MATRIX_GROUPS, type CustomPage } from "@/lib/report-design";
+import { MATRIX_GROUPS, defaultCoverBoxes, type CoverBoxes, type CustomPage } from "@/lib/report-design";
 import type { GovernorateKey } from "@/lib/report-shape";
 import { orderReportEvents } from "@/lib/report-order";
 import { GOVERNORATE_LABEL, REPORT_REGION_HEADING } from "./report-labels";
@@ -59,7 +59,10 @@ export type ReportPdfProps = {
   withSources: boolean;
   /** Raw image bytes, read from disk by the caller — see `render-report-pdf.ts`. */
   logo: Buffer;
-  coverPhoto: Buffer;
+  /** Null: the design has no cover photo. */
+  coverPhoto: Buffer | null;
+  /** Where the logos and photo sit on the cover (the design's, else the usual places). */
+  boxes?: CoverBoxes;
   /** A client's logo for the cover, when the download asked for one. */
   clientLogo?: Buffer | null;
   /** The acronyms to print (A–Z), from the website's list; none hides the table. */
@@ -293,6 +296,7 @@ export function ReportDocument({
   logo,
   coverPhoto,
   clientLogo,
+  boxes = defaultCoverBoxes("DAILY", "classic"),
   acronyms = sortAcronyms(DEFAULT_ACRONYMS),
   emergency = "07504457862 – 07504580092",
   emergencyEmail = "operations@harekargroup.com",
@@ -346,16 +350,16 @@ export function ReportDocument({
     >
       {/* ---- cover ------------------------------------------------------- */}
       <Page size="A4" style={styles.cover}>
-        <View style={styles.logoShadow} />
-        <View style={styles.logoCard}>
+        <View style={[styles.logoShadow, { left: boxes.harekar.x + 4, top: boxes.harekar.y + 4, width: boxes.harekar.w, height: boxes.harekar.h }]} />
+        <View style={[styles.logoCard, { left: boxes.harekar.x, top: boxes.harekar.y, width: boxes.harekar.w, height: boxes.harekar.h }]}>
           {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>; it has no alt prop */}
-          <Image src={logo} style={styles.logoImage} />
+          <Image src={logo} style={[styles.logoImage, { width: boxes.harekar.w - 24, height: boxes.harekar.h - 10 }]} />
         </View>
 
-        {clientLogo && (
-          <View style={styles.clientLogoBox}>
+        {clientLogo && boxes.client && (
+          <View style={[styles.clientLogoBox, { left: boxes.client.x, top: boxes.client.y, width: boxes.client.w, height: boxes.client.h }]}>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>; it has no alt prop */}
-            <Image src={clientLogo} style={styles.clientLogoImage} />
+            <Image src={clientLogo} style={[styles.clientLogoImage, { maxWidth: boxes.client.w, maxHeight: boxes.client.h }]} />
           </View>
         )}
 
@@ -393,9 +397,13 @@ export function ReportDocument({
           </Text>
         </View>
 
-        <View style={styles.photoShadow} />
-        {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>; it has no alt prop */}
-        <Image src={coverPhoto} style={styles.photo} />
+        {coverPhoto && (
+          <>
+            <View style={[styles.photoShadow, { left: boxes.photo.x + 4, top: boxes.photo.y + 4, width: boxes.photo.w, height: boxes.photo.h }]} />
+            {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>; it has no alt prop */}
+            <Image src={coverPhoto} style={[styles.photo, { left: boxes.photo.x, top: boxes.photo.y, width: boxes.photo.w, height: boxes.photo.h }]} />
+          </>
+        )}
 
         <View style={styles.rule} />
         {acronymColumnsOnCover.length > 0 && <Text style={styles.acronymTitle}>ACRONYMS</Text>}

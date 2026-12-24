@@ -1,6 +1,6 @@
 import { Document, Image, Link, Page, Text, View } from "@react-pdf/renderer";
 import type { Style } from "@react-pdf/types";
-import { MATRIX_GROUPS, PAGE_W, printedPages, type PresetDesign, type ReportKind } from "@/lib/report-design";
+import { MATRIX_GROUPS, PAGE_W, coverBoxesOf, printedPages, type PresetDesign, type ReportKind } from "@/lib/report-design";
 import { orderReportEvents, type NumberedEvent } from "@/lib/report-order";
 import { placesOf } from "@/lib/report-geo";
 import {
@@ -45,7 +45,8 @@ export type CommandProps = {
   withSources: boolean;
   design: PresetDesign;
   logo: Buffer;
-  coverPhoto: Buffer;
+  /** Null: the design has no cover photo. */
+  coverPhoto: Buffer | null;
   clientLogo: Buffer | null;
   clientName: string | null;
   acronyms: readonly Acronym[];
@@ -416,6 +417,7 @@ export function CommandDocument(props: CommandProps) {
   }
 
   const coverTitleLines = props.coverTitle.split("\n").filter((l) => l.trim());
+  const boxes = coverBoxesOf(props.design, props.kind);
   const titleRight = props.clientLogo ? 170 : MARGIN;
 
   return (
@@ -423,14 +425,14 @@ export function CommandDocument(props: CommandProps) {
       <Page size="A4" style={{ fontFamily: font, color: ink, position: "relative" }}>
         <View style={{ position: "absolute", left: 0, top: 0, width: PAGE_W, height: 150, backgroundColor: dark }} />
         <View style={{ position: "absolute", left: 0, top: 150, width: PAGE_W, height: 3, backgroundColor: accent }} />
-        <View style={{ position: "absolute", left: MARGIN, top: 34, width: 160, height: 76, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" }}>
+        <View style={{ position: "absolute", left: boxes.harekar.x, top: boxes.harekar.y, width: boxes.harekar.w, height: boxes.harekar.h, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" }}>
           {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
-          <Image src={props.logo} style={{ width: 144, height: 64, objectFit: "contain" }} />
+          <Image src={props.logo} style={{ width: boxes.harekar.w - 16, height: boxes.harekar.h - 12, objectFit: "contain" }} />
         </View>
-        {props.clientLogo ? (
-          <View style={{ position: "absolute", right: MARGIN, top: 34, width: 120, height: 76, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" }}>
+        {props.clientLogo && boxes.client ? (
+          <View style={{ position: "absolute", left: boxes.client.x, top: boxes.client.y, width: boxes.client.w, height: boxes.client.h, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" }}>
             {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
-            <Image src={props.clientLogo} style={{ width: 108, height: 64, objectFit: "contain" }} />
+            <Image src={props.clientLogo} style={{ width: boxes.client.w - 12, height: boxes.client.h - 12, objectFit: "contain" }} />
           </View>
         ) : null}
         <View style={{ position: "absolute", left: 214, right: titleRight, top: 36 }}>
@@ -464,10 +466,12 @@ export function CommandDocument(props: CommandProps) {
           <Text style={{ fontSize: 9, fontWeight: "bold", color: accent, letterSpacing: 1.5, marginTop: 12, marginBottom: 4 }}>WEATHER</Text>
           <Text style={{ fontSize: 9.5 }}>{props.weather || "—"}</Text>
         </View>
-        <View style={{ position: "absolute", left: 318, top: 178, width: 241, height: 222, borderWidth: 3, borderColor: dark }}>
-          {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
-          <Image src={props.coverPhoto} style={{ width: 235, height: 216, objectFit: "cover" }} />
-        </View>
+        {props.coverPhoto ? (
+          <View style={{ position: "absolute", left: boxes.photo.x, top: boxes.photo.y, width: boxes.photo.w, height: boxes.photo.h, borderWidth: 3, borderColor: dark }}>
+            {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
+            <Image src={props.coverPhoto} style={{ width: boxes.photo.w - 6, height: boxes.photo.h - 6, objectFit: "cover" }} />
+          </View>
+        ) : null}
 
         {props.summary.trim() ? (
           <View style={{ position: "absolute", left: MARGIN, right: MARGIN, top: 424, maxHeight: 318, overflow: "hidden", borderLeftWidth: 3, borderLeftColor: accent, backgroundColor: "#f5f6f8", paddingVertical: 8, paddingHorizontal: 10 }}>
