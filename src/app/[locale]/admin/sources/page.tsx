@@ -132,6 +132,7 @@ export default async function SourcesStation({
         defaultLook={resolveReportSettings(reportSettings?.data).style}
         reportLogos={reportLogos}
         acronymCount={acronymList.length}
+        acronyms={acronymList.map(({ term, definition }) => ({ term, definition }))}
         ruleWords={ruleWords}
         relevanceModel={ownModel?.relevance?.active ? ownModel.relevance : null}
         notUseful={notUseful}

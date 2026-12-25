@@ -1,21 +1,22 @@
 import { Document, Image, Link, Page, Text, View } from "@react-pdf/renderer";
 import type { Style } from "@react-pdf/types";
 import { MATRIX_GROUPS, PAGE_W, coverBoxesOf, printedPages, type PresetDesign, type ReportKind } from "@/lib/report-design";
+import { SECTION_GAP, flowGroups } from "@/lib/report-flow";
 import { orderReportEvents, type NumberedEvent } from "@/lib/report-order";
 import { placesOf } from "@/lib/report-geo";
 import {
   THREAT_LEVELS,
   type GovernorateKey,
   type GovernorateRiskEntry,
-  type ReportCategory,
   type ReportNewsItem,
   type ThreatLevel,
 } from "@/lib/report-shape";
 import { acronymColumns, type Acronym } from "./acronyms";
 import { AbsoluteElements, FlowElements, MapSvg, storyAnchorsOn, type ElementContext, type PrintElement } from "./elements-pdf";
-import { CLASSIFICATION_LABEL, GOVERNORATE_LABEL, REPORT_REGION_HEADING } from "./report-labels";
+import { GOVERNORATE_LABEL, REPORT_REGION_HEADING } from "./report-labels";
 import { RichText, hasRichContent } from "./rich-pdf";
 import { isRtl } from "./rtl";
+import { SEVERITY, TREND, tagLine } from "./command-labels";
 
 /**
  * "Design A — Command" (client brief, 22 Dec 2026): dark command bars with a
@@ -55,28 +56,9 @@ export type CommandProps = {
   periodSummary?: { kurdistan: string; iraq: string; trends: string[] };
 };
 
-const CATEGORY_WORD: Record<ReportCategory, string> = {
-  SECURITY: "security",
-  ECONOMIC: "economic",
-  MINISTERIAL: "ministerial",
-  GOVERNANCE_POLITICAL: "political",
-  LOCAL_INTERNATIONAL: "local & international",
-};
-const SEVERITY = { LOW: { label: "Low", color: "#2e7d32" }, MEDIUM: { label: "Medium", color: "#c77700" }, HIGH: { label: "High", color: "#c62828" } };
-const TREND = { RISING: "↑ Rising", STABLE: "→ Stable", EASING: "↓ Falling" } as const;
 const LEVEL_WORD: Record<ThreatLevel, string> = { LOW: "LOW", MODERATE: "MODERATE", HIGH: "HIGH", CRITICAL: "CRITICAL" };
 const MARGIN = 36;
 const TEXT_W = PAGE_W - MARGIN * 2;
-
-/** "Erbil, economic, border" — the brief's tag line. */
-function tagLine(item: ReportNewsItem): string {
-  const place = placesOf(item)[0];
-  const gov = place?.governorate ? GOVERNORATE_LABEL[place.governorate] : null;
-  // "Erbil, Erbil" when the town and its governorate share a name: once is enough.
-  const where = place?.area && gov && place.area.trim().toLowerCase() !== gov.toLowerCase() ? `${place.area}, ${gov}` : (place?.area ?? gov);
-  const type = item.classification && item.classification !== "GENERAL" ? CLASSIFICATION_LABEL[item.classification] : null;
-  return [where, item.category ? CATEGORY_WORD[item.category] : null, type?.toLowerCase()].filter(Boolean).join(", ");
-}
 
 function Lines({ text, style, link }: { text: string; style: Style; link: string }) {
   return (
@@ -134,8 +116,8 @@ export function CommandDocument(props: CommandProps) {
       <Text style={{ fontSize: 7, color: "#777777" }} render={({ pageNumber, totalPages }) => `${pageNumber} / ${totalPages}`} />
     </View>
   );
-  const bar = (title: string, chip?: ThreatLevel | null) => (
-    <View minPresenceAhead={80} style={{ flexDirection: "row", alignItems: "center", backgroundColor: dark, paddingVertical: 6, paddingHorizontal: 10, marginBottom: 10, borderLeftWidth: 4, borderLeftColor: accent }}>
+  const bar = (title: string, chip?: ThreatLevel | null, ahead = 80) => (
+    <View minPresenceAhead={ahead} style={{ flexDirection: "row", alignItems: "center", backgroundColor: dark, paddingVertical: 6, paddingHorizontal: 10, marginBottom: 10, borderLeftWidth: 4, borderLeftColor: accent }}>
       <Text style={{ flex: 1, color: "#ffffff", fontSize: fs(12), fontWeight: "bold", letterSpacing: 1 }}>{title}</Text>
       {chip ? (
         <Text style={{ color: "#ffffff", backgroundColor: design.threatColors[chip], fontSize: fs(8), fontWeight: "bold", paddingVertical: 2, paddingHorizontal: 6 }}>
@@ -233,13 +215,17 @@ export function CommandDocument(props: CommandProps) {
         </Page>
       );
     }
+    return null;
+  }
+
+  /** A section's content; consecutive sections share pages (`flowGroups`). */
+  function sectionOf(key: string) {
     switch (key) {
       case "ACRONYMS": {
         if (props.acronyms.length === 0) return null;
         const columns = acronymColumns(props.acronyms, Math.min(3, props.acronyms.length));
         return (
-          <Page key={key} size="A4" style={page}>
-            {header()}
+          <>
             {bar(titleOf("ACRONYMS"))}
             {flowStart(key)}
             <View style={{ flexDirection: "row", gap: 10 }}>
@@ -258,8 +244,7 @@ export function CommandDocument(props: CommandProps) {
             <View wrap={false} style={{ marginTop: 18, borderTopWidth: 2, borderTopColor: accent, paddingTop: 8 }}>
               <Lines text={design.contactBlock} style={{ fontSize: fs(9), lineHeight: 1.35 }} link={link} />
             </View>
-            {footer()}
-          </Page>
+            </>
         );
       }
       case "KURDISTAN":
@@ -268,8 +253,7 @@ export function CommandDocument(props: CommandProps) {
         const groups = regions.map((region) => ({ region, events: byRegion.get(region) ?? [] }));
         const any = groups.some((g) => g.events.length > 0);
         return (
-          <Page key={key} size="A4" style={page}>
-            {header()}
+          <>
             {bar(titleOf(key), key === "KURDISTAN" ? props.kurdistanThreat : props.iraqThreat)}
             {flowStart(key)}
             {!any ? <Text style={{ fontSize: fs(9.5), fontStyle: "italic", color: "#555555" }}>No significant events were recorded.</Text> : null}
@@ -286,17 +270,15 @@ export function CommandDocument(props: CommandProps) {
               ),
             )}
             {flowEnd(key)}
-            {footer()}
-          </Page>
+            </>
         );
       }
       case "MAP": {
         const mapW = TEXT_W;
         const mapH = 400;
         return (
-          <Page key={key} size="A4" style={page}>
-            {header()}
-            {bar(titleOf("MAP"))}
+          <>
+            {bar(titleOf("MAP"), null, 440)}
             <Text style={{ fontSize: fs(8.5), color: "#555555", marginBottom: 6 }}>
               {located.length} of {numbered.length} {numbered.length === 1 ? "story has" : "stories have"} a location. Governorates are coloured from the risk matrix.
             </Text>
@@ -332,16 +314,14 @@ export function CommandDocument(props: CommandProps) {
               </View>
             ) : null}
             {flowEnd(key)}
-            {footer()}
-          </Page>
+            </>
         );
       }
       case "MATRIX": {
         const hidden = new Set(props.hiddenGovernorates);
         const rowOf = new Map(props.governorates.map((g) => [g.governorate, g]));
         return (
-          <Page key={key} size="A4" style={page}>
-            {header()}
+          <>
             {bar(titleOf("MATRIX"))}
             {flowStart(key)}
             {MATRIX_GROUPS.map((group) => {
@@ -372,15 +352,13 @@ export function CommandDocument(props: CommandProps) {
               );
             })}
             {flowEnd(key)}
-            {footer()}
-          </Page>
+            </>
         );
       }
       case "SUMMARY": {
         const sum = props.periodSummary;
         return (
-          <Page key={key} size="A4" style={page}>
-            {header()}
+          <>
             {bar(titleOf("SUMMARY"))}
             {flowStart(key)}
             {sum?.kurdistan ? (
@@ -407,8 +385,7 @@ export function CommandDocument(props: CommandProps) {
               </View>
             ) : null}
             {flowEnd(key)}
-            {footer()}
-          </Page>
+            </>
         );
       }
       default:
@@ -425,7 +402,7 @@ export function CommandDocument(props: CommandProps) {
       <Page size="A4" style={{ fontFamily: font, color: ink, position: "relative" }}>
         <View style={{ position: "absolute", left: 0, top: 0, width: PAGE_W, height: 150, backgroundColor: dark }} />
         <View style={{ position: "absolute", left: 0, top: 150, width: PAGE_W, height: 3, backgroundColor: accent }} />
-        <View style={{ position: "absolute", left: boxes.harekar.x, top: boxes.harekar.y, width: boxes.harekar.w, height: boxes.harekar.h, backgroundColor: "#ffffff", alignItems: "center", justifyContent: "center" }}>
+        <View style={{ position: "absolute", left: boxes.harekar.x, top: boxes.harekar.y, width: boxes.harekar.w, height: boxes.harekar.h, backgroundColor: design.logoCard ? "#ffffff" : undefined, alignItems: "center", justifyContent: "center" }}>
           {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
           <Image src={props.logo} style={{ width: boxes.harekar.w - 16, height: boxes.harekar.h - 12, objectFit: "contain" }} />
         </View>
@@ -498,7 +475,23 @@ export function CommandDocument(props: CommandProps) {
         <AbsoluteElements elements={props.elements} page="COVER" ctx={ctx} />
       </Page>
 
-      {printedPages(design).map((key) => renderPage(key))}
+      {/* Sections run on from each other: no half-empty pages. */}
+      {flowGroups(printedPages(design), () => false).map((group) => {
+        if (!group.flow) return renderPage(group.keys[0]);
+        const parts = group.keys.map((key) => ({ key, body: sectionOf(key) })).filter((part) => part.body);
+        if (parts.length === 0) return null;
+        return (
+          <Page key={group.keys.join("+")} size="A4" style={page}>
+            {header()}
+            {parts.map((part, i) => (
+              <View key={part.key} style={i > 0 ? { marginTop: SECTION_GAP } : undefined}>
+                {part.body}
+              </View>
+            ))}
+            {footer()}
+          </Page>
+        );
+      })}
     </Document>
   );
 }

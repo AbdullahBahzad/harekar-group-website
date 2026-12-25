@@ -105,6 +105,7 @@ export default function ReportConsole({
   defaultLook = DEFAULT_REPORT_STYLE,
   reportLogos = [],
   acronymCount = 0,
+  acronyms = [],
   ruleWords = NO_RULE_WORDS,
   relevanceModel = null,
   notUseful = [],
@@ -129,6 +130,8 @@ export default function ReportConsole({
   reportLogos?: ReportLogoInfo[];
   /** How many acronyms the list has, for the editor's acronyms page. */
   acronymCount?: number;
+  /** The acronym list, for the editor's printed grid. */
+  acronyms?: { term: string; definition: string }[];
   /** The admin's word-rule changes — see `rule-words.ts`. */
   ruleWords?: RuleWordEdits;
   /** The security-news filter Harekar's own model learned, when trained. */
@@ -952,6 +955,7 @@ export default function ReportConsole({
             clients={clients}
             logos={reportLogos}
             acronymCount={acronymCount}
+            acronyms={acronyms}
             notice={
               editingDate ? (
                 <p className="border-gold/50 text-gold-deep rounded-md border bg-[#fbf6e6] px-3 py-2 text-xs">

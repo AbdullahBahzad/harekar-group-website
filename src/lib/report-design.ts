@@ -56,6 +56,15 @@ export function builtInPages(kind: ReportKind, base: DesignBase): string[] {
 }
 
 /** Pages whose content is placed by position (absolute elements); every other page flows. */
+export const LOGO_COLORS = ["original", "white", "black"] as const;
+export type LogoColor = (typeof LOGO_COLORS)[number];
+/** The editor's look for a logo colour (the PDF recolours the picture itself — `pdf/logo-color.ts`). */
+export const LOGO_FILTER: Record<LogoColor, string | undefined> = {
+  original: undefined,
+  white: "brightness(0) invert(1)",
+  black: "brightness(0)",
+};
+
 export const isFixedPage = (key: string) => key === "COVER" || key.startsWith("page:");
 
 /** English titles of the built-in pages, as printed; a preset may rename them. */
@@ -307,6 +316,10 @@ export type PresetDesign = {
   contactBlock: string;
   coverPhotoId: string | null;
   harekarLogoId: string | null;
+  /** The Harekar logo in its own colours, or all white / all black (client brief, 24 Dec 2026). */
+  logoColor: LogoColor;
+  /** The white card (and shadow) behind the Harekar logo; off for a white logo on a dark band. */
+  logoCard: boolean;
   /** Where the Harekar logo sits on the cover; null = its usual place. */
   logoBox: LogoBox | null;
   /** Where the client's logo sits on the cover; null = its usual place. */
@@ -370,6 +383,8 @@ export function defaultDesign(kind: ReportKind, base: DesignBase): PresetDesign 
     contactBlock: DEFAULT_CONTACT_BLOCK,
     coverPhotoId: null,
     harekarLogoId: null,
+    logoColor: "original",
+    logoCard: true,
     logoBox: null,
     clientLogoBox: null,
     photoBox: null,
@@ -422,6 +437,8 @@ export function resolveDesign(raw: unknown, kind: ReportKind): PresetDesign {
     contactBlock: str(s.contactBlock, 1000, d.contactBlock),
     coverPhotoId: typeof s.coverPhotoId === "string" && ID.test(s.coverPhotoId) ? s.coverPhotoId : null,
     harekarLogoId: typeof s.harekarLogoId === "string" && ID.test(s.harekarLogoId) ? s.harekarLogoId : null,
+    logoColor: LOGO_COLORS.includes(s.logoColor as LogoColor) ? (s.logoColor as LogoColor) : "original",
+    logoCard: s.logoCard !== false,
     logoBox: logoBox(s.logoBox),
     clientLogoBox: logoBox(s.clientLogoBox),
     photoBox: logoBox(s.photoBox),

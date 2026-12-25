@@ -10,6 +10,7 @@ import { placesOf } from "@/lib/report-geo";
 import { MATRIX_GROUPS, defaultCoverBoxes, type CoverBoxes, type CustomPage } from "@/lib/report-design";
 import type { GovernorateKey } from "@/lib/report-shape";
 import { orderReportEvents } from "@/lib/report-order";
+import { SECTION_GAP, flowGroups } from "@/lib/report-flow";
 import { GOVERNORATE_LABEL, REPORT_REGION_HEADING } from "./report-labels";
 import {
   THREAT_LEVELS,
@@ -63,6 +64,8 @@ export type ReportPdfProps = {
   coverPhoto: Buffer | null;
   /** Where the logos and photo sit on the cover (the design's, else the usual places). */
   boxes?: CoverBoxes;
+  /** The white card and shadow behind the logo (off for a white logo on a dark place). */
+  logoCard?: boolean;
   /** A client's logo for the cover, when the download asked for one. */
   clientLogo?: Buffer | null;
   /** The acronyms to print (A–Z), from the website's list; none hides the table. */
@@ -229,9 +232,9 @@ const styles = StyleSheet.create({
 
 /* ---- table building blocks ---------------------------------------------------- */
 
-function HeadRow({ children }: { children: string }) {
+function HeadRow({ children, ahead = 60 }: { children: string; ahead?: number }) {
   return (
-    <View style={styles.headRow} wrap={false}>
+    <View style={styles.headRow} wrap={false} minPresenceAhead={ahead}>
       <Text style={styles.headText}>{children}</Text>
     </View>
   );
@@ -297,6 +300,7 @@ export function ReportDocument({
   coverPhoto,
   clientLogo,
   boxes = defaultCoverBoxes("DAILY", "classic"),
+  logoCard = true,
   acronyms = sortAcronyms(DEFAULT_ACRONYMS),
   emergency = "07504457862 – 07504580092",
   emergencyEmail = "operations@harekargroup.com",
@@ -350,8 +354,8 @@ export function ReportDocument({
     >
       {/* ---- cover ------------------------------------------------------- */}
       <Page size="A4" style={styles.cover}>
-        <View style={[styles.logoShadow, { left: boxes.harekar.x + 4, top: boxes.harekar.y + 4, width: boxes.harekar.w, height: boxes.harekar.h }]} />
-        <View style={[styles.logoCard, { left: boxes.harekar.x, top: boxes.harekar.y, width: boxes.harekar.w, height: boxes.harekar.h }]}>
+        {logoCard && <View style={[styles.logoShadow, { left: boxes.harekar.x + 4, top: boxes.harekar.y + 4, width: boxes.harekar.w, height: boxes.harekar.h }]} />}
+        <View style={[styles.logoCard, { left: boxes.harekar.x, top: boxes.harekar.y, width: boxes.harekar.w, height: boxes.harekar.h }, logoCard ? {} : { backgroundColor: "transparent" }]}>
           {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img>; it has no alt prop */}
           <Image src={logo} style={[styles.logoImage, { width: boxes.harekar.w - 24, height: boxes.harekar.h - 10 }]} />
         </View>
@@ -452,9 +456,37 @@ export function ReportDocument({
         <AbsoluteElements elements={elements} page="COVER" ctx={ctx} />
       </Page>
 
-      {pages.map((pageKey) => renderPage(pageKey))}
+      {/* The stories, map and matrix run on from each other: no half-empty pages.
+          The acronyms print on the cover, not as a page. */}
+      {flowGroups(pages.filter((key) => key !== "ACRONYMS"), () => false).map((group) => {
+        if (!group.flow) return renderPage(group.keys[0]);
+        const parts = group.keys.map((key) => ({ key, body: section(key) })).filter((part) => part.body);
+        if (parts.length === 0) return null;
+        return (
+          <Page key={group.keys.join("+")} size="A4" style={styles.body}>
+            {parts.map((part, i) => (
+              <View key={part.key} style={i > 0 ? { marginTop: SECTION_GAP } : undefined}>
+                {part.body}
+              </View>
+            ))}
+          </Page>
+        );
+      })}
     </Document>
   );
+
+  function section(key: string) {
+    switch (key) {
+      case "STORIES":
+        return storiesSection();
+      case "MAP":
+        return mapSection();
+      case "MATRIX":
+        return matrixSection();
+      default:
+        return null;
+    }
+  }
 
   function renderPage(pageKey: string) {
     if (pageKey.startsWith("page:")) {
@@ -470,22 +502,12 @@ export function ReportDocument({
         </Page>
       );
     }
-    switch (pageKey) {
-      case "STORIES":
-        return storiesPage();
-      case "MAP":
-        return mapPage();
-      case "MATRIX":
-        return matrixPage();
-      default:
-        return null;
-    }
+    return null;
   }
 
-  function storiesPage() {
+  function storiesSection() {
     const anchors = storyAnchorsOn(elements, "STORIES");
     return (
-      <Page key="STORIES" size="A4" style={styles.body}>
         <View style={styles.table}>
           <Row label="Date:">
             <Text style={styles.dateText}>{dayLabel(date)}</Text>
@@ -544,11 +566,10 @@ export function ReportDocument({
             <Contact text={contactBlock} />
           </Row>
         </View>
-      </Page>
     );
   }
 
-  function mapPage() {
+  function mapSection() {
     if (numbered.length === 0) return null;
     // The brief: governorates coloured from the risk matrix, and how many stories could be placed.
     const located = numbered.filter(({ item }) => placesOf(item).some((p) => p.governorate || (p.latitude != null && p.longitude != null))).length;
@@ -556,9 +577,9 @@ export function ReportDocument({
       Object.entries(ctx.risk).map(([key, level]) => [key, tint(ctx.threatColors[level as ThreatLevel], 0.45)]),
     );
     return (
-      <Page key="MAP" size="A4" style={styles.body}>
         <View style={styles.table}>
-          <HeadRow>Daily Event Map</HeadRow>
+          {/* Keeps the heading with the map: the map itself never splits. */}
+          <HeadRow ahead={hasMap ? 400 : 420}>Daily Event Map</HeadRow>
           <Row label="Date:">
             <Text style={styles.dateText}>{dayLabel(date)}</Text>
           </Row>
@@ -586,16 +607,14 @@ export function ReportDocument({
             {flow("MAP", "end")}
           </Row>
         </View>
-      </Page>
     );
   }
 
-  function matrixPage() {
+  function matrixSection() {
     if (governorateByGroup.length === 0) return null;
     return (
-      <Page key="MATRIX" size="A4" style={styles.body}>
         <View style={styles.table}>
-          <HeadRow>Governorate Risk Matrix</HeadRow>
+          <HeadRow ahead={110}>Governorate Risk Matrix</HeadRow>
           <Row label="Date:">
             <Text style={styles.dateText}>{dayLabel(date)}</Text>
           </Row>
@@ -623,7 +642,6 @@ export function ReportDocument({
             {flow("MATRIX", "end")}
           </Row>
         </View>
-      </Page>
     );
   }
 }

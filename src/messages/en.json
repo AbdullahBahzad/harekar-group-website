@@ -1787,7 +1787,15 @@
             "logoSize": "The picture is too big (2 MB at most).",
             "logoName": "Give the logo a name.",
             "failed": "That did not work. Please try again."
-          }
+          },
+          "color": "Logo colour",
+          "colors": {
+            "original": "Its own colours",
+            "white": "White",
+            "black": "Black"
+          },
+          "card": "White card behind the logo",
+          "whiteHint": "A white logo shows on a dark place, such as the Command cover's dark band. Move it there in Design."
         }
       },
       "editReport": "Edit",

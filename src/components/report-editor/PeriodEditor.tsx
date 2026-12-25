@@ -18,12 +18,14 @@ export default function PeriodEditor({
   clients,
   logos,
   acronymCount,
+  acronyms = [],
 }: {
   initial: ReportDraft;
   storedId: string | null;
   clients: { id: string; name: string; hasLogo: boolean }[];
   logos: { id: string; name: string }[];
   acronymCount: number;
+  acronyms?: { term: string; definition: string }[];
 }) {
   const t = useTranslations("admin.reports.editor");
   const locale = useLocale();
@@ -99,6 +101,7 @@ export default function PeriodEditor({
         clients={clients}
         logos={logos}
         acronymCount={acronymCount}
+        acronyms={acronyms}
         onSave={() =>
           start(async () => {
             const r = await savePeriodReport(draft);

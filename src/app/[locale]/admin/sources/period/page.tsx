@@ -65,6 +65,7 @@ export default async function PeriodReportPage({
           clients={clients}
           logos={logos}
           acronymCount={acronyms.length}
+          acronyms={acronyms.map(({ term, definition }) => ({ term, definition }))}
         />
       ) : (
         <p className="text-status-critical text-sm">{t("badPeriod")}</p>

@@ -10,6 +10,8 @@ import {
   builtInPages,
   defaultDesign,
   isFixedPage,
+  isPeriodKind,
+  LOGO_COLORS,
   newElement,
   newId,
   printedPages,
@@ -24,7 +26,9 @@ import type { PresetSummary } from "@/lib/report-presets";
 import { loadPresets, presetAction, renderDraft } from "@/app/[locale]/admin/sources/editor-actions";
 import { deleteReportLogo, replaceReportLogo, uploadReportLogo } from "@/app/[locale]/admin/sources/settings-actions";
 import { ElementPanel, ImagePicker, uploadImage, type ElementView } from "./elements";
-import { CoverPage, PageView, sectionsOf, titleOf, type Mode, type PageCtx } from "./pages";
+import type { Acronym } from "@/lib/pdf/acronyms";
+import { flowGroups } from "@/lib/report-flow";
+import { CoverPage, FlowRun, PageView, sectionsOf, titleOf, type Mode, type PageCtx } from "./pages";
 
 /**
  * The report editor (client brief "Harekar report editor", 22 Dec 2026).
@@ -76,6 +80,8 @@ export type ReportEditorProps = {
   clients: { id: string; name: string; hasLogo: boolean }[];
   logos: { id: string; name: string }[];
   acronymCount: number;
+  /** The acronym list, for the printed grid. */
+  acronyms?: Acronym[];
 };
 
 export default function ReportEditor(props: ReportEditorProps) {
@@ -310,6 +316,7 @@ export default function ReportEditor(props: ReportEditorProps) {
     clients: props.clients,
     logos,
     acronymCount: props.acronymCount,
+    acronyms: props.acronyms ?? [],
   };
 
   const btn = "border-bone/20 text-bone/75 hover:border-gold hover:text-gold-deep inline-flex min-h-9 cursor-pointer items-center border bg-white px-3 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40";
@@ -561,7 +568,19 @@ export default function ReportEditor(props: ReportEditorProps) {
               void takeImageFile(file, at);
             }}
           >
-            {pages.map((key, i) => (key === "COVER" ? <CoverPage key={key} ctx={ctx} /> : <PageView key={key} ctx={ctx} pageKey={key} number={i + 1} />))}
+            {/* As printed: the cover, then the sections run on from each other (`flowGroups`). */}
+            <CoverPage ctx={ctx} />
+            {flowGroups(
+              // A classic Daily prints its acronyms on the cover, not as a page.
+              pages.filter((key) => key !== "COVER" && !(key === "ACRONYMS" && design.base === "classic" && !isPeriodKind(draft.kind))),
+              (key) => key === "MAP" && isPeriodKind(draft.kind) && design.base !== "command",
+            ).map((group, i) =>
+              group.flow ? (
+                <FlowRun key={group.keys.join("+")} ctx={ctx} keys={group.keys} first={i + 2} />
+              ) : (
+                <PageView key={group.keys[0]} ctx={ctx} pageKey={group.keys[0]} number={i + 2} />
+              ),
+            )}
           </div>
 
           {/* ---- right: the selected element, or the design ---- */}
@@ -997,6 +1016,12 @@ function LogoLibrary({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const current = logos.find((l) => l.id === design.harekarLogoId) ?? null;
+  const tint = design.logoColor === "original" ? "" : `${current?.v ? "&" : "?"}color=${design.logoColor}`;
+  const preview = current
+    ? `/api/admin/report-logos/${current.id}${current.v ? `?v=${current.v}` : ""}${tint}`
+    : design.logoColor === "original"
+      ? "/pdf/harekar-guarding-logo.png"
+      : `/api/admin/report-logos/original?color=${design.logoColor}`;
 
   async function send(file: File | undefined, replaceId?: string) {
     if (!file) return;
@@ -1034,11 +1059,7 @@ function LogoLibrary({
       <span className="text-bone/60 block">{t("harekarLogo")}</span>
       <div className="flex items-center gap-2">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={current ? `/api/admin/report-logos/${current.id}${current.v ? `?v=${current.v}` : ""}` : "/pdf/harekar-guarding-logo.png"}
-          alt=""
-          className="border-bone/14 h-10 w-20 border bg-white object-contain p-0.5"
-        />
+        <img src={preview} alt="" className={`border-bone/14 h-10 w-20 border object-contain p-0.5 ${design.logoColor === "white" ? "bg-[#1c2430]" : "bg-white"}`} />
         <select
           value={design.harekarLogoId ?? ""}
           onChange={(e) => onDesign({ ...design, harekarLogoId: e.target.value || null })}
@@ -1078,6 +1099,27 @@ function LogoLibrary({
           </button>
         )}
       </div>
+      {/* The logo's colour: saved in the design, so the default design makes it the default. */}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <span className="text-bone/60 text-[11px]">{t("logo.color")}</span>
+        {LOGO_COLORS.map((color) => (
+          <label key={color} className="flex items-center gap-1 text-[11px]">
+            <input
+              type="radio"
+              name="logo-color"
+              checked={design.logoColor === color}
+              // A white logo is meant for a dark place, so its white card goes with it (it can be put back).
+              onChange={() => onDesign({ ...design, logoColor: color, logoCard: color === "white" ? false : design.logoCard || design.logoColor === "white" })}
+            />
+            {t(`logo.colors.${color}`)}
+          </label>
+        ))}
+      </div>
+      <label className="flex items-center gap-1 text-[11px]">
+        <input type="checkbox" checked={design.logoCard} onChange={(e) => onDesign({ ...design, logoCard: e.target.checked })} />
+        {t("logo.card")}
+      </label>
+      {design.logoColor === "white" && !design.logoCard && <p className="text-bone/50 text-[11px]">{t("logo.whiteHint")}</p>}
       {busy && <p className="text-bone/50 text-[11px]">{t("logo.working")}</p>}
       {error && <p className="text-[11px] text-red-700">{error}</p>}
     </div>

@@ -1,3 +1,4 @@
+import { SECTION_GAP, flowGroups } from "@/lib/report-flow";
 import { Fragment } from "react";
 import { Circle, Document, Image, Link, Page, Polygon, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import { isRtl, rtlAlign } from "./rtl";
@@ -65,6 +66,8 @@ export type PeriodPdfProps = {
   coverPhoto: Buffer | null;
   /** Where the design put the cover's logo, client logo and photo (null client = in the contact block). */
   boxes?: CoverBoxes;
+  /** The white card and shadow behind the logo (off for a white logo on a dark place). */
+  logoCard?: boolean;
   /** The adjustable wording and sections, from Report settings. */
   settings: ReportSettings;
   /** "Security trends" lines compared with the previous period (`report-trends.ts`). */
@@ -233,11 +236,11 @@ function Bar({ theme, children }: { theme: Theme; children: string }) {
   );
 }
 
-function LogoCard({ logo, left, top, width = 214, height = 90 }: { logo: Buffer; left: number; top: number; width?: number; height?: number }) {
+function LogoCard({ logo, left, top, width = 214, height = 90, card = true }: { logo: Buffer; left: number; top: number; width?: number; height?: number; card?: boolean }) {
   return (
     <>
-      <View style={[styles.logoShadow, { left: left + 4, top: top + 4, width, height }]} />
-      <View style={[styles.logoCard, { left, top, width, height }]}>
+      {card && <View style={[styles.logoShadow, { left: left + 4, top: top + 4, width, height }]} />}
+      <View style={[styles.logoCard, { left, top, width, height }, card ? {} : { backgroundColor: "transparent" }]}>
         {/* eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's <Image>, not an <img> */}
         <Image src={logo} style={[styles.logoImage, { width: width - 18, height: height - 10 }]} />
       </View>
@@ -469,8 +472,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
   const regionSection = (key: SectionKey, region: ReportRegion) => {
     const list = byRegion.get(region) ?? [];
     return (
-      <Page size="A4" style={styles.page}>
-        <RunHead text={runHead} />
+      <>
         {bar(key)}
         {flow(key, "start")}
         {list.length === 0 && <Text style={styles.none}>No significant events were recorded in this area during the period.</Text>}
@@ -481,8 +483,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
           </View>
         ))}
         {flow(key, "end")}
-        <Foot text={cfg.footer} />
-      </Page>
+        </>
     );
   };
 
@@ -505,8 +506,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
     switch (key) {
       case "SUMMARY":
         return (
-          <Page size="A4" style={styles.page}>
-            <RunHead text={runHead} />
+          <>
             {bar("SUMMARY")}
             {(props.summary?.trim() || hasRichContent(props.summaryHtml)) && (
               <View style={{ paddingBottom: 12 }} wrap={false}>
@@ -572,8 +572,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
                 ))}
               </View>
             )}
-            <Foot text={cfg.footer} />
-          </Page>
+            </>
         );
       case "MAP":
         return assessment
@@ -615,8 +614,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
         return regionSection("WIDE", "IRAQ_WIDE");
       case "AOR":
         return (
-          <Page size="A4" style={styles.page}>
-            <RunHead text={runHead} />
+          <>
             <Bar theme={theme}>{`${no("AOR")} ${titleOf("AOR")}`}</Bar>
             {aorEvents.length === 0 && (
               <Text style={styles.none}>No significant events were recorded in the area of operations during the period.</Text>
@@ -624,15 +622,13 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
             {aorEvents.map(({ item, number }) => (
               <EventEntry key={number} item={item} withSources={withSources} />
             ))}
-            <Foot text={cfg.footer} />
-          </Page>
+            </>
         );
       case "THREAT": {
         // In the originals the POCs follow the threat table on the same page.
         const next = order[order.indexOf("THREAT") + 1];
         return (
-          <Page size="A4" style={styles.page}>
-            <RunHead text={runHead} />
+          <>
             {bar("THREAT")}
             <View style={styles.tTable}>
               <View style={styles.tRow}>
@@ -656,25 +652,21 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
             <View style={[styles.rule, { marginBottom: 14 }]} />
             {next === "EMERGENCY" && bar("EMERGENCY")}
             {(next === "EMERGENCY" || pocsOnThreatPage) && pocs}
-            <Foot text={cfg.footer} />
-          </Page>
+            </>
         );
       }
       case "EMERGENCY":
         // Already printed under the threat table when it comes straight after it.
         if (order[order.indexOf("EMERGENCY") - 1] === "THREAT") return null;
         return (
-          <Page size="A4" style={styles.page}>
-            <RunHead text={runHead} />
+          <>
             {bar("EMERGENCY")}
             {pocs}
-            <Foot text={cfg.footer} />
-          </Page>
+            </>
         );
       case "ACRONYMS":
         return (
-          <Page size="A4" style={styles.page}>
-            <RunHead text={runHead} />
+          <>
             {bar("ACRONYMS")}
             <View style={styles.acroTable}>
               {acronymColumns(acronymList, Math.min(3, acronymList.length)).map((column, i) => (
@@ -687,11 +679,27 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
                 </View>
               ))}
             </View>
-            <Foot text={cfg.footer} />
-          </Page>
+            </>
         );
     }
   }
+
+  const contents = (
+    <View wrap={false}>
+      <Text style={[styles.tocTitle, styles.bold]}>TABLE OF CONTENTS</Text>
+      <View style={[styles.rule, { width: 300, marginBottom: 12 }]} />
+      {toc.map((name, i) => (
+        <Text key={name} style={styles.tocLine}>
+          {i + 1}.0 {name}
+        </Text>
+      ))}
+      <View style={[styles.rule, { width: 300, marginTop: 4 }]} />
+    </View>
+  );
+  const groups = flowGroups(sequence, (key) => key === "MAP");
+  // The contents list goes on the first page of sections; with none (a map first), on a page of its own.
+  const firstFlow = groups.findIndex((group) => group.flow);
+  const tocGroup = firstFlow === 0 ? 0 : -1;
 
   return (
     <Document title={`${title} — ${periodLabel({ from, to })}`} author="Harekar For Private Guarding">
@@ -699,9 +707,9 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
       <Page size="A4" style={{ fontFamily: REPORT_FONT, color: REPORT_INK, position: "relative" }}>
         <RunHead text={runHead} />
         {props.boxes ? (
-          <LogoCard logo={logo} left={props.boxes.harekar.x} top={props.boxes.harekar.y} width={props.boxes.harekar.w} height={props.boxes.harekar.h} />
+          <LogoCard logo={logo} left={props.boxes.harekar.x} top={props.boxes.harekar.y} width={props.boxes.harekar.w} height={props.boxes.harekar.h} card={props.logoCard !== false} />
         ) : (
-          <LogoCard logo={logo} left={assessment ? 352 : 318} top={44} />
+          <LogoCard logo={logo} left={assessment ? 352 : 318} top={44} card={props.logoCard !== false} />
         )}
         <Text
           style={[
@@ -816,23 +824,33 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
         <Foot text={cfg.footer} />
       </Page>
 
-      {/* ---- contents ---- */}
-      <Page size="A4" style={styles.page}>
-        <RunHead text={runHead} />
-        <Text style={[styles.tocTitle, styles.bold]}>TABLE OF CONTENTS</Text>
-        <View style={[styles.rule, { width: 300, marginBottom: 12 }]} />
-        {toc.map((name, i) => (
-          <Text key={name} style={styles.tocLine}>
-            {i + 1}.0 {name}
-          </Text>
-        ))}
-        <View style={[styles.rule, { width: 300, marginTop: 4 }]} />
-        <Foot text={cfg.footer} />
-      </Page>
-
-      {sequence.map((key) => (
-        <Fragment key={key}>{renderSection(key)}</Fragment>
-      ))}
+      {/* ---- the sections: they run on from each other (no half-empty pages); the
+          contents list heads the first run. The map pages stay pages of their own. ---- */}
+      {tocGroup === -1 && (
+        <Page size="A4" style={styles.page}>
+          <RunHead text={runHead} />
+          {contents}
+          <Foot text={cfg.footer} />
+        </Page>
+      )}
+      {groups.map((group, g) => {
+        if (!group.flow) return <Fragment key={group.keys[0]}>{renderSection(group.keys[0])}</Fragment>;
+        const parts = group.keys.map((key) => ({ key, body: renderSection(key) })).filter((part) => part.body);
+        const withToc = g === tocGroup;
+        if (parts.length === 0 && !withToc) return null;
+        return (
+          <Page key={group.keys.join("+")} size="A4" style={styles.page}>
+            <RunHead text={runHead} />
+            {withToc && contents}
+            {parts.map((part, i) => (
+              <View key={part.key} style={i > 0 || withToc ? { marginTop: SECTION_GAP + 6 } : undefined}>
+                {part.body}
+              </View>
+            ))}
+            <Foot text={cfg.footer} />
+          </Page>
+        );
+      })}
     </Document>
   );
 }

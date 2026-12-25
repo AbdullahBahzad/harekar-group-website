@@ -5,6 +5,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import { prisma } from "@/lib/prisma";
 import { loadAcronyms } from "@/lib/acronyms-db";
 import { acronymsUsedIn, type Acronym } from "@/lib/pdf/acronyms";
+import { recolorLogo } from "@/lib/pdf/logo-color";
 import { clientLogoOverride, harekarLogoFor, type LogoChoice } from "@/lib/report-logos";
 import { loadCoverPhoto, loadReportSettings } from "@/lib/report-settings-store";
 import { designForLayout } from "@/lib/report-presets";
@@ -108,7 +109,8 @@ export async function renderDraftPdf(draft: ReportDraft, options: RenderDraftOpt
   const [images, acronymList, logo, override] = await Promise.all([
     loadImages(imageIdsOf(design, layout)),
     loadAcronyms(),
-    harekarLogoFor(options.logos?.harekar ?? null, design.harekarLogoId),
+    // In the design's logo colour (own colours, white or black).
+    harekarLogoFor(options.logos?.harekar ?? null, design.harekarLogoId).then((bytes) => recolorLogo(bytes, design.logoColor)),
     clientLogoOverride(options.logos?.client),
   ]);
 
@@ -217,6 +219,7 @@ export async function renderDraftPdf(draft: ReportDraft, options: RenderDraftOpt
       logo,
       coverPhoto,
       boxes,
+      logoCard: design.logoCard,
       clientLogo,
       acronyms,
       emergency: design.emergency.line,
@@ -257,6 +260,7 @@ export async function renderDraftPdf(draft: ReportDraft, options: RenderDraftOpt
     logo,
     coverPhoto,
     boxes,
+    logoCard: design.logoCard,
     clientLogo,
     acronyms,
     pageOrder: printedPages(design),
