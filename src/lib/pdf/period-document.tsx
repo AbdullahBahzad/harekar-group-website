@@ -1,5 +1,5 @@
 import { SECTION_GAP, flowGroups } from "@/lib/report-flow";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Circle, Document, Image, Link, Page, Polygon, Rect, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 import { isRtl, rtlAlign } from "./rtl";
 import { iraqBorder } from "@/data/iraq";
@@ -68,6 +68,8 @@ export type PeriodPdfProps = {
   boxes?: CoverBoxes;
   /** The white card and shadow behind the logo (off for a white logo on a dark place). */
   logoCard?: boolean;
+  /** Drawn with the Daily report's shapes, colours and text; the sections stay the same. */
+  dailyLook?: boolean;
   /** The adjustable wording and sections, from Report settings. */
   settings: ReportSettings;
   /** "Security trends" lines compared with the previous period (`report-trends.ts`). */
@@ -103,6 +105,51 @@ const GOLD: Theme = { bar: "#ffc000", barText: "#4a442a", underline: false, head
 const BLUE: Theme = { bar: "#dbe5f1", barText: "#0070c1", underline: true, heading: "#0070c0" };
 
 const RED = "#ff0000";
+
+/* The Daily report's table (report-document.tsx), for `dailyLook`: the same colours, so
+   Report settings' Daily colours change them too (report-look.ts). */
+const LAVENDER = "#e5dfec";
+const GREY = "#f2f2f2";
+const GREEN = "#eaf1dd";
+const daily = StyleSheet.create({
+  table: { borderTopWidth: 0.75, borderLeftWidth: 0.75, borderRightWidth: 0.75, borderColor: REPORT_INK },
+  head: { backgroundColor: LAVENDER, borderBottomWidth: 0.75, borderBottomColor: REPORT_INK, paddingVertical: 3 },
+  headText: { fontSize: 11.5, fontWeight: "bold", textAlign: "center", color: "#000001" },
+  row: { flexDirection: "row", borderBottomWidth: 0.75, borderBottomColor: REPORT_INK },
+  label: { width: 38, backgroundColor: GREY, borderRightWidth: 0.75, borderRightColor: REPORT_INK },
+  cell: { flex: 1, backgroundColor: GREEN, paddingTop: 4, paddingBottom: 6, paddingHorizontal: 6 },
+  eventTitle: { fontSize: 9.6, fontWeight: "bold", marginBottom: 1 },
+  eventBody: { fontSize: 8.4, lineHeight: 1.22, textAlign: "justify" },
+  summaryHead: { fontSize: 10, fontWeight: "bold", marginBottom: 4, color: REPORT_INK },
+  summaryText: { fontSize: 8.6, lineHeight: 1.25, textAlign: "justify", color: REPORT_INK },
+});
+
+/** A Daily-report heading row on its own (above a map page's maps). */
+function DailyHead({ title }: { title: string }) {
+  return (
+    <View style={[daily.table, { borderBottomWidth: 0, marginBottom: 8 }]}>
+      <View style={daily.head}>
+        <Text style={daily.headText}>{title}</Text>
+      </View>
+    </View>
+  );
+}
+
+/** A Daily-report heading row and its content cell (with the grey column beside it). */
+function DailySection({ title, children, keep = false }: { title: string; children: ReactNode; keep?: boolean }) {
+  // `keep`: a short section (threat table, POCs) moves to the next page whole rather than split.
+  return (
+    <View style={daily.table} wrap={!keep}>
+      <View style={daily.head} wrap={false} minPresenceAhead={60}>
+        <Text style={daily.headText}>{title}</Text>
+      </View>
+      <View style={daily.row}>
+        <View style={daily.label} />
+        <View style={daily.cell}>{children}</View>
+      </View>
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   page: { fontFamily: REPORT_FONT, color: REPORT_INK, paddingTop: 52, paddingBottom: 58, paddingHorizontal: 28 },
@@ -314,18 +361,18 @@ function withoutLinks(text: string): string {
     .trim();
 }
 
-function EventEntry({ item, withSources }: { item: ReportNewsItem; withSources: boolean }) {
+function EventEntry({ item, withSources, look = false }: { item: ReportNewsItem; withSources: boolean; look?: boolean }) {
   // Formatted text prints as formatted, unless links must come out of it.
   const rich = hasRichContent(item.bodyHtml) && (withSources || withoutLinks(item.body) === item.body);
   return (
-    <View style={styles.event} wrap={false}>
-      <Text style={[styles.eventTitle, rtlAlign(item.title)]}>
+    <View style={look ? { marginBottom: 9 } : styles.event} wrap={false}>
+      <Text style={[look ? daily.eventTitle : styles.eventTitle, rtlAlign(item.title)]}>
         {isRtl(item.title) ? item.title.trim() : item.title.trim().replace(/[.]?$/, ".")}
       </Text>
       {rich ? (
-        <RichText html={item.bodyHtml!} style={styles.eventBody} gap={2} />
+        <RichText html={item.bodyHtml!} style={look ? daily.eventBody : styles.eventBody} gap={2} />
       ) : (
-        <Text style={[styles.eventBody, rtlAlign(item.body)]}>{withSources ? item.body : withoutLinks(item.body)}</Text>
+        <Text style={[look ? daily.eventBody : styles.eventBody, rtlAlign(item.body)]}>{withSources ? item.body : withoutLinks(item.body)}</Text>
       )}
       {withSources && item.url && (
         <Link src={item.url} style={styles.eventUrl}>
@@ -349,6 +396,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
   const acronymList = props.acronyms ?? sortAcronyms(DEFAULT_ACRONYMS);
   const assessment = kind === "CUSTOM" || kind === "YEARLY" || kind === "SIXMONTH";
   const theme = assessment ? BLUE : GOLD;
+  const dl = props.dailyLook === true;
   const title = props.coverTitle?.split("\n")[0]?.trim() || PERIOD_TITLE[kind];
   const elements = props.elements ?? [];
   const ctx: ElementContext = props.elementContext ?? {
@@ -447,10 +495,25 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
   for (let i = 0; i < smallMaps.length; i += 3) smallPages.push(smallMaps.slice(i, i + 3));
   const bigMaps = assessment ? [] : chunkForCalloutMaps(mapped, 690);
 
-  const headlineColor = assessment ? "#0070c0" : REPORT_INK;
+  const headlineColor = assessment && !props.dailyLook ? "#0070c0" : REPORT_INK;
   const coverTitle = assessment ? `${upper}\n(${periodText})` : `${title} (${code} – ${periodText})`;
 
-  const bar = (key: SectionKey) => <Bar theme={theme}>{`${no(key)} ${cfg.titles[key]}`}</Bar>;
+  /** A section: its title bar and content, or (Daily look) the Daily report's heading row and cell. */
+  const sect = (title: string, content: ReactNode, keep = false) =>
+    dl ? (
+      <DailySection title={title} keep={keep}>
+        {content}
+      </DailySection>
+    ) : (
+      <>
+        <Bar theme={theme}>{title}</Bar>
+        {content}
+      </>
+    );
+  const titled = (key: SectionKey) => `${no(key)} ${cfg.titles[key]}`;
+  const headStyle = dl ? daily.summaryHead : styles.summaryHead;
+  const headColor = (blue: boolean) => (dl ? REPORT_INK : blue ? "#0070c0" : "#3d3a1e");
+  const proseStyle = dl ? daily.summaryText : styles.summaryText;
 
   const pocs = (
     <View style={{ flexDirection: "row", flexWrap: "wrap", marginBottom: 18 }}>
@@ -472,18 +535,20 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
   const regionSection = (key: SectionKey, region: ReportRegion) => {
     const list = byRegion.get(region) ?? [];
     return (
-      <>
-        {bar(key)}
-        {flow(key, "start")}
-        {list.length === 0 && <Text style={styles.none}>No significant events were recorded in this area during the period.</Text>}
-        {list.map(({ item, number }) => (
-          <View key={number}>
-            <EventEntry item={item} withSources={withSources} />
-            {storyAnchorsOn(elements, key).has(number) ? flow(key, `story:${number}`) : null}
-          </View>
-        ))}
-        {flow(key, "end")}
-        </>
+      sect(
+        titled(key),
+        <>
+          {flow(key, "start")}
+          {list.length === 0 && <Text style={styles.none}>No significant events were recorded in this area during the period.</Text>}
+          {list.map(({ item, number }) => (
+            <View key={number}>
+              <EventEntry item={item} withSources={withSources} look={dl} />
+              {storyAnchorsOn(elements, key).has(number) ? flow(key, `story:${number}`) : null}
+            </View>
+          ))}
+          {flow(key, "end")}
+        </>,
+      )
     );
   };
 
@@ -495,7 +560,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
           <RunHead text={runHead} />
           {custom?.title ? (
             <View style={{ position: "absolute", top: 46, left: 28, right: 28 }}>
-              <Bar theme={theme}>{custom.title}</Bar>
+              {dl ? <DailyHead title={custom.title} /> : <Bar theme={theme}>{custom.title}</Bar>}
             </View>
           ) : null}
           <AbsoluteElements elements={elements} page={key} ctx={ctx} />
@@ -505,16 +570,16 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
     }
     switch (key) {
       case "SUMMARY":
-        return (
+        return sect(
+          titled("SUMMARY"),
           <>
-            {bar("SUMMARY")}
             {(props.summary?.trim() || hasRichContent(props.summaryHtml)) && (
               <View style={{ paddingBottom: 12 }} wrap={false}>
-                <Text style={[styles.summaryHead, { color: assessment ? "#0070c0" : "#3d3a1e" }]}>EXECUTIVE SUMMARY</Text>
+                <Text style={[headStyle, { color: headColor(assessment) }]}>EXECUTIVE SUMMARY</Text>
                 {hasRichContent(props.summaryHtml) ? (
-                  <RichText html={props.summaryHtml!} style={styles.summaryText} />
+                  <RichText html={props.summaryHtml!} style={proseStyle} />
                 ) : (
-                  <Text style={styles.summaryText}>{props.summary}</Text>
+                  <Text style={proseStyle}>{props.summary}</Text>
                 )}
               </View>
             )}
@@ -555,31 +620,31 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
               .map((block) => (
                 <View key={block.id} style={styles.summaryBlock} wrap={false}>
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.summaryHead, { color: assessment && block.id === "i" ? "#0070c0" : "#3d3a1e" }]}>{block.head}</Text>
-                    <Text style={styles.summaryText}>{block.text}</Text>
+                    <Text style={[headStyle, { color: headColor(assessment && block.id === "i") }]}>{block.head}</Text>
+                    <Text style={proseStyle}>{block.text}</Text>
                   </View>
                   <View style={{ width: block.id === "a" ? 236 : 232, overflow: "hidden" }}>{block.map}</View>
                 </View>
               ))}
             {cfg.summary.showTrends && props.trends && props.trends.length > 0 && (
               <View style={{ paddingTop: 14 }} wrap={false}>
-                <Text style={[styles.summaryHead, { color: assessment ? "#0070c0" : "#3d3a1e" }]}>SECURITY TRENDS</Text>
+                <Text style={[headStyle, { color: headColor(assessment) }]}>SECURITY TRENDS</Text>
                 {props.trends.map((line, i) => (
                   <View key={i} style={{ flexDirection: "row", marginBottom: 4 }}>
-                    <Text style={{ width: 12, fontSize: 10.5 }}>•</Text>
-                    <Text style={{ flex: 1, fontSize: 10.5, lineHeight: 1.3, textAlign: "justify" }}>{line}</Text>
+                    <Text style={{ width: 12, fontSize: dl ? 8.6 : 10.5 }}>•</Text>
+                    <Text style={{ flex: 1, fontSize: dl ? 8.6 : 10.5, lineHeight: 1.3, textAlign: "justify" }}>{line}</Text>
                   </View>
                 ))}
               </View>
             )}
-            </>
+          </>,
         );
       case "MAP":
         return assessment
           ? (smallPages.length > 0 ? smallPages : [[]]).map((page, i) => (
               <Page key={`map-${i}`} size="A4" orientation="landscape" style={styles.landscape}>
                 <RunHead text={runHead} />
-                {i === 0 && <Bar theme={theme}>{`${no("MAP")}            ${cfg.titles.MAP}`}</Bar>}
+                {i === 0 && (dl ? <DailyHead title={titled("MAP")} /> : <Bar theme={theme}>{`${no("MAP")}            ${cfg.titles.MAP}`}</Bar>)}
                 {page.length === 0 ? (
                   <Text style={styles.none}>No events with a location in this period.</Text>
                 ) : (
@@ -597,7 +662,11 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
           : (bigMaps.length > 0 ? bigMaps : [[]]).map((chunk, i) => (
               <Page key={`map-${i}`} size="A4" style={styles.page}>
                 <RunHead text={runHead} />
-                <Bar theme={theme}>{`${no("MAP")} ${cfg.titles.MAP}${bigMaps.length > 1 ? ` (${i + 1}/${bigMaps.length})` : ""}`}</Bar>
+                {dl ? (
+                  <DailyHead title={`${titled("MAP")}${bigMaps.length > 1 ? ` (${i + 1}/${bigMaps.length})` : ""}`} />
+                ) : (
+                  <Bar theme={theme}>{`${no("MAP")} ${cfg.titles.MAP}${bigMaps.length > 1 ? ` (${i + 1}/${bigMaps.length})` : ""}`}</Bar>
+                )}
                 {chunk.length > 0 ? (
                   <CalloutMap events={chunk} width={539} height={690} />
                 ) : (
@@ -613,34 +682,33 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
       case "WIDE":
         return regionSection("WIDE", "IRAQ_WIDE");
       case "AOR":
-        return (
+        return sect(
+          `${no("AOR")} ${titleOf("AOR")}`,
           <>
-            <Bar theme={theme}>{`${no("AOR")} ${titleOf("AOR")}`}</Bar>
             {aorEvents.length === 0 && (
               <Text style={styles.none}>No significant events were recorded in the area of operations during the period.</Text>
             )}
             {aorEvents.map(({ item, number }) => (
-              <EventEntry key={number} item={item} withSources={withSources} />
+              <EventEntry key={number} item={item} withSources={withSources} look={dl} />
             ))}
-            </>
+          </>,
         );
       case "THREAT": {
         // In the originals the POCs follow the threat table on the same page.
         const next = order[order.indexOf("THREAT") + 1];
-        return (
+        const table = (
           <>
-            {bar("THREAT")}
             <View style={styles.tTable}>
               <View style={styles.tRow}>
                 {["REGION", "TERRORISM", "CRIME", "POLITICAL"].map((h, i) => (
-                  <Text key={h} style={[styles.tCell, { width: i === 0 ? "34%" : "22%", backgroundColor: "#bfbfbf", color: "#3d3a1e" }]}>
+                  <Text key={h} style={[styles.tCell, { width: i === 0 ? "34%" : "22%", backgroundColor: dl ? GREY : "#bfbfbf", color: dl ? REPORT_INK : "#3d3a1e" }]}>
                     {h}
                   </Text>
                 ))}
               </View>
               {threatRows.map((row) => (
                 <View key={row.label} style={styles.tRow}>
-                  <Text style={[styles.tCell, { width: "34%", textAlign: assessment ? "center" : "left", paddingLeft: 4, color: "#3d3a1e" }]}>
+                  <Text style={[styles.tCell, { width: "34%", textAlign: assessment ? "center" : "left", paddingLeft: 4, color: dl ? REPORT_INK : "#3d3a1e" }, dl ? { backgroundColor: "#ffffff" } : {}]}>
                     {row.label}
                   </Text>
                   <LevelCell level={row.terror} width="22%" />
@@ -649,26 +717,27 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
                 </View>
               ))}
             </View>
-            <View style={[styles.rule, { marginBottom: 14 }]} />
-            {next === "EMERGENCY" && bar("EMERGENCY")}
-            {(next === "EMERGENCY" || pocsOnThreatPage) && pocs}
-            </>
+            {!dl && <View style={[styles.rule, { marginBottom: 14 }]} />}
+            {/* With no POCs section of their own, the POCs print under the table. */}
+            {pocsOnThreatPage && pocs}
+          </>
+        );
+        return (
+          <>
+            {sect(titled("THREAT"), table, true)}
+            {next === "EMERGENCY" && <View style={dl ? { marginTop: SECTION_GAP + 6 } : undefined}>{sect(titled("EMERGENCY"), pocs, true)}</View>}
+          </>
         );
       }
       case "EMERGENCY":
         // Already printed under the threat table when it comes straight after it.
         if (order[order.indexOf("EMERGENCY") - 1] === "THREAT") return null;
-        return (
-          <>
-            {bar("EMERGENCY")}
-            {pocs}
-            </>
-        );
+        return sect(titled("EMERGENCY"), pocs, true);
       case "ACRONYMS":
-        return (
+        return sect(
+          titled("ACRONYMS"),
           <>
-            {bar("ACRONYMS")}
-            <View style={styles.acroTable}>
+            <View style={[styles.acroTable, dl ? { backgroundColor: "#ffffff" } : {}]}>
               {acronymColumns(acronymList, Math.min(3, acronymList.length)).map((column, i) => (
                 <View key={i} style={styles.acroCol}>
                   {column.map((entry) => (
@@ -679,7 +748,7 @@ export function PeriodReportDocument(props: PeriodPdfProps) {
                 </View>
               ))}
             </View>
-            </>
+          </>,
         );
     }
   }

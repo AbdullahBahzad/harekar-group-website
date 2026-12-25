@@ -1796,6 +1796,11 @@
           },
           "card": "White card behind the logo",
           "whiteHint": "A white logo shows on a dark place, such as the Command cover's dark band. Move it there in Design."
+        },
+        "periodLook": {
+          "label": "Section style",
+          "daily": "Like the Daily report (table, colours and text)",
+          "original": "Harekar's original weekly style (gold / blue bars)"
         }
       },
       "editReport": "Edit",

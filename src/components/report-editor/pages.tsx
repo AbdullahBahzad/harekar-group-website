@@ -238,6 +238,52 @@ function Bar({ ctx, pageKey, chip }: { ctx: PageCtx; pageKey: string; chip?: Thr
   );
 }
 
+/** Weekly, Monthly and the other period reports drawn with the Daily report's look (`periodLook`). */
+export const isPeriodDaily = (ctx: PageCtx) => isPeriodKind(ctx.draft.kind) && ctx.design.base === "classic" && ctx.design.periodLook === "daily";
+
+/**
+ * A page's title and its content: the title bar, or (period reports in the Daily look)
+ * the Daily report's heading row with the content in its green cell, as printed.
+ */
+function SectionFrame({ ctx, pageKey, chip, children }: { ctx: PageCtx; pageKey: string; chip?: ThreatLevel | null; children: ReactNode }) {
+  if (!isPeriodDaily(ctx)) {
+    return (
+      <>
+        <Bar ctx={ctx} pageKey={pageKey} chip={chip} />
+        {children}
+      </>
+    );
+  }
+  const s = ctx.scale;
+  const title = titleOf(ctx.design, pageKey);
+  return (
+    <CTable scale={s}>
+      <CHead scale={s} design={ctx.design}>
+        {ctx.mode === "design" ? (
+          <input
+            value={title}
+            onChange={(e) => {
+              const value = e.target.value;
+              ctx.updateDesign((d) =>
+                pageKey.startsWith("page:")
+                  ? { ...d, customPages: d.customPages.map((p) => (`page:${p.id}` === pageKey ? { ...p, title: value } : p)) }
+                  : { ...d, pageTitles: { ...d.pageTitles, [pageKey]: value } },
+              );
+            }}
+            className={`${field} text-center font-bold`}
+            style={{ color: "inherit" }}
+          />
+        ) : (
+          title
+        )}
+      </CHead>
+      <CRow scale={s} design={ctx.design} label="">
+        {children}
+      </CRow>
+    </CTable>
+  );
+}
+
 function ThreatChip({ level, colors }: { level: ThreatLevel; colors: Record<ThreatLevel, string> }) {
   return (
     <span className="rounded-sm px-[0.6em] py-[0.1em] text-[0.8em] font-bold text-white" style={{ background: colors[level] }}>
@@ -1068,7 +1114,7 @@ export function StoriesPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: s
   return (
     <Sheet ctx={ctx} pageKey={pageKey} number={number}>
       <PagePad ctx={ctx}>
-        <Bar ctx={ctx} pageKey={pageKey} chip={chip} />
+        <SectionFrame ctx={ctx} pageKey={pageKey} chip={chip}>
         {pageKey === "STORIES" && ctx.design.base === "classic" && (
           <div className="mt-[6pt]">
             <span className="font-bold">{t("summaryLabel")}</span>
@@ -1093,6 +1139,7 @@ export function StoriesPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: s
           </div>
         ))}
         <Flow ctx={ctx} pageKey={pageKey} anchor="end" />
+        </SectionFrame>
       </PagePad>
     </Sheet>
   );
@@ -1125,7 +1172,9 @@ function StoryBlock({
     .filter(Boolean)
     .join(" · ");
   const command = ctx.design.base === "command";
-  const classic = isClassicDaily(ctx);
+  const classic = isClassicDaily(ctx) || isPeriodDaily(ctx);
+  // Period reports print their stories without numbers.
+  const numbered = !isPeriodKind(ctx.draft.kind);
   const sc = ctx.scale;
   const body = edit ? (
     <div className="re-story-body text-justify" onPointerDown={(e) => e.stopPropagation()}>
@@ -1229,7 +1278,7 @@ function StoryBlock({
       <article className="group relative" style={{ marginBottom: 9 * sc }}>
         {toolbar}
         <div className="flex items-baseline font-bold" style={{ fontSize: fpt(sc, ctx.design, 9.6), marginBottom: 1 * sc, lineHeight: 1.2 }}>
-          <span className="shrink-0">{number}.&nbsp;</span>
+          {numbered && <span className="shrink-0">{number}.&nbsp;</span>}
           {edit ? (
             <input value={item.title} placeholder={t("story.titlePlaceholder")} onChange={(e) => update({ title: e.target.value })} className={`${field} font-bold`} />
           ) : (
@@ -1237,7 +1286,7 @@ function StoryBlock({
           )}
         </div>
         {edit && !where && (
-          <span className="absolute -top-2 start-0 z-10 rounded bg-red-50 px-1 font-sans text-[9px] font-semibold text-red-700">{t("story.noLocation")}</span>
+          <span className="absolute -top-1 end-0 z-10 rounded bg-red-50 px-1 font-sans text-[9px] font-semibold text-red-700 group-hover:hidden">{t("story.noLocation")}</span>
         )}
         <div style={{ fontSize: fpt(sc, ctx.design, 8.4), lineHeight: 1.22 }}>{body}</div>
         {item.url && (
@@ -1349,7 +1398,7 @@ export function MapPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: strin
   return (
     <Sheet ctx={ctx} pageKey={pageKey} number={number}>
       <PagePad ctx={ctx}>
-        <Bar ctx={ctx} pageKey={pageKey} />
+        <SectionFrame ctx={ctx} pageKey={pageKey}>
         <p className={`mt-[4pt] font-bold ${located < total && ctx.mode === "edit" ? "text-red-700" : ""}`}>{t("map.count", { located, total })}</p>
         <Flow ctx={ctx} pageKey={pageKey} anchor="start" />
         <svg viewBox={`0 0 ${g.width} ${g.height}`} className="w-full">
@@ -1399,6 +1448,7 @@ export function MapPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: strin
           </tbody>
         </table>
         <Flow ctx={ctx} pageKey={pageKey} anchor="end" />
+        </SectionFrame>
       </PagePad>
     </Sheet>
   );
@@ -1502,10 +1552,11 @@ export function MatrixPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: st
       return (
         <Sheet ctx={ctx} pageKey={pageKey} number={number}>
           <PagePad ctx={ctx}>
-            <Bar ctx={ctx} pageKey={pageKey} />
-            <Flow ctx={ctx} pageKey={pageKey} anchor="start" />
-            {groups}
-            <Flow ctx={ctx} pageKey={pageKey} anchor="end" />
+            <SectionFrame ctx={ctx} pageKey={pageKey}>
+              <Flow ctx={ctx} pageKey={pageKey} anchor="start" />
+              {groups}
+              <Flow ctx={ctx} pageKey={pageKey} anchor="end" />
+            </SectionFrame>
           </PagePad>
         </Sheet>
       );
@@ -1534,7 +1585,7 @@ export function MatrixPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: st
   return (
     <Sheet ctx={ctx} pageKey={pageKey} number={number}>
       <PagePad ctx={ctx}>
-        <Bar ctx={ctx} pageKey={pageKey} />
+        <SectionFrame ctx={ctx} pageKey={pageKey}>
         <Flow ctx={ctx} pageKey={pageKey} anchor="start" />
         <table className="mt-[6pt] w-full border-collapse text-[0.9em]">
           <tbody>
@@ -1594,6 +1645,7 @@ export function MatrixPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: st
           </tbody>
         </table>
         <Flow ctx={ctx} pageKey={pageKey} anchor="end" />
+        </SectionFrame>
       </PagePad>
     </Sheet>
   );
@@ -1639,7 +1691,7 @@ export function AcronymsPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: 
   return (
     <Sheet ctx={ctx} pageKey={pageKey} number={number}>
       <PagePad ctx={ctx}>
-        <Bar ctx={ctx} pageKey={pageKey} />
+        <SectionFrame ctx={ctx} pageKey={pageKey}>
         <AcronymChoice ctx={ctx} className="mb-1" />
         <Flow ctx={ctx} pageKey={pageKey} anchor="start" />
         {/* As printed: three columns (command: plain rows; period: a bordered table). */}
@@ -1680,6 +1732,7 @@ export function AcronymsPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: 
             )}
           </div>
         )}
+        </SectionFrame>
       </PagePad>
     </Sheet>
   );
@@ -1690,7 +1743,7 @@ export function SummaryPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: s
   return (
     <Sheet ctx={ctx} pageKey={pageKey} number={number}>
       <PagePad ctx={ctx}>
-        <Bar ctx={ctx} pageKey={pageKey} />
+        <SectionFrame ctx={ctx} pageKey={pageKey}>
         <Flow ctx={ctx} pageKey={pageKey} anchor="start" />
         <div className="mt-2">
           <span className="font-bold">{t("cover.summary")}</span>
@@ -1698,6 +1751,7 @@ export function SummaryPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: s
         </div>
         <p className="mt-3 font-sans text-[11px] text-black/50">{t("summaryNote")}</p>
         <Flow ctx={ctx} pageKey={pageKey} anchor="end" />
+        </SectionFrame>
       </PagePad>
     </Sheet>
   );
@@ -1708,10 +1762,11 @@ export function SettingsPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: 
   return (
     <Sheet ctx={ctx} pageKey={pageKey} number={number}>
       <PagePad ctx={ctx}>
-        <Bar ctx={ctx} pageKey={pageKey} />
+        <SectionFrame ctx={ctx} pageKey={pageKey}>
         <Flow ctx={ctx} pageKey={pageKey} anchor="start" />
         <p className="mt-3 font-sans text-xs text-black/55">{t(pageKey === "AOR" ? "aorNote" : "fromSettings")}</p>
         <Flow ctx={ctx} pageKey={pageKey} anchor="end" />
+        </SectionFrame>
       </PagePad>
     </Sheet>
   );
@@ -1723,8 +1778,9 @@ export function CustomPage({ ctx, pageKey, number }: { ctx: PageCtx; pageKey: st
   return (
     <Sheet ctx={ctx} pageKey={pageKey} number={number}>
       <PagePad ctx={ctx}>
-        <Bar ctx={ctx} pageKey={pageKey} />
+        <SectionFrame ctx={ctx} pageKey={pageKey}>
         {empty && <p className="mt-6 text-center font-sans text-xs text-black/40">{t("customEmpty")}</p>}
+        </SectionFrame>
       </PagePad>
     </Sheet>
   );

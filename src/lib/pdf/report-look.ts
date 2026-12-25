@@ -26,7 +26,8 @@ const ROLES: Record<ReportKind, StyleColorKey[]> = {
   daily: ["text", "link", "headingRow", "headingRowText", "labelCell", "contentCell"],
   short: ["text", "link", "headingRow", "headingRowText", "labelCell", "contentCell"],
   // Weekly, Monthly, Six-week (custom dates) and Yearly.
-  period: ["text", "link", "weeklyBar", "weeklyBarText", "assessmentBar", "assessmentBarText", "assessmentHeading"],
+  // With the Daily look (a design's `periodLook`) they are drawn with the Daily colours too.
+  period: ["text", "link", "weeklyBar", "weeklyBarText", "assessmentBar", "assessmentBarText", "assessmentHeading", "headingRow", "headingRowText", "labelCell", "contentCell"],
 };
 
 /**

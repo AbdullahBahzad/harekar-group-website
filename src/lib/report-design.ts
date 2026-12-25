@@ -56,6 +56,9 @@ export function builtInPages(kind: ReportKind, base: DesignBase): string[] {
 }
 
 /** Pages whose content is placed by position (absolute elements); every other page flows. */
+export const PERIOD_LOOKS = ["daily", "original"] as const;
+export type PeriodLook = (typeof PERIOD_LOOKS)[number];
+
 export const LOGO_COLORS = ["original", "white", "black"] as const;
 export type LogoColor = (typeof LOGO_COLORS)[number];
 /** The editor's look for a logo colour (the PDF recolours the picture itself — `pdf/logo-color.ts`). */
@@ -320,6 +323,13 @@ export type PresetDesign = {
   logoColor: LogoColor;
   /** The white card (and shadow) behind the Harekar logo; off for a white logo on a dark band. */
   logoCard: boolean;
+  /**
+   * Weekly, Monthly, Six-month, Yearly and Custom reports: "daily" = drawn with the
+   * Daily report's shapes, colours and text (bordered table, lavender heading rows,
+   * green cells); "original" = the gold / blue bars of Harekar's period files.
+   * The sections and their content are the same either way (client note, 25 Dec 2026).
+   */
+  periodLook: PeriodLook;
   /** Where the Harekar logo sits on the cover; null = its usual place. */
   logoBox: LogoBox | null;
   /** Where the client's logo sits on the cover; null = its usual place. */
@@ -385,6 +395,7 @@ export function defaultDesign(kind: ReportKind, base: DesignBase): PresetDesign 
     harekarLogoId: null,
     logoColor: "original",
     logoCard: true,
+    periodLook: "daily",
     logoBox: null,
     clientLogoBox: null,
     photoBox: null,
@@ -439,6 +450,7 @@ export function resolveDesign(raw: unknown, kind: ReportKind): PresetDesign {
     harekarLogoId: typeof s.harekarLogoId === "string" && ID.test(s.harekarLogoId) ? s.harekarLogoId : null,
     logoColor: LOGO_COLORS.includes(s.logoColor as LogoColor) ? (s.logoColor as LogoColor) : "original",
     logoCard: s.logoCard !== false,
+    periodLook: s.periodLook === "original" ? "original" : "daily",
     logoBox: logoBox(s.logoBox),
     clientLogoBox: logoBox(s.clientLogoBox),
     photoBox: logoBox(s.photoBox),

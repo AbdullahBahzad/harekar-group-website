@@ -12,6 +12,7 @@ import {
   isFixedPage,
   isPeriodKind,
   LOGO_COLORS,
+  PERIOD_LOOKS,
   newElement,
   newId,
   printedPages,
@@ -832,6 +833,18 @@ function DesignPanel({
         group(
           "look",
           <>
+            {isPeriodKind(kind) && design.base === "classic" && (
+              // Saved in the design: the default design makes it the default for every period report.
+              <div className="space-y-1 pb-1">
+                <span className="text-bone/60 block">{t("periodLook.label")}</span>
+                {PERIOD_LOOKS.map((look) => (
+                  <label key={look} className="flex items-center gap-1.5 text-[11px]">
+                    <input type="radio" name="period-look" checked={design.periodLook === look} onChange={() => onDesign({ ...design, periodLook: look })} />
+                    {t(`periodLook.${look}`)}
+                  </label>
+                ))}
+              </div>
+            )}
             <ReportLookEditor value={design.style} onChange={(style) => onDesign({ ...design, style })} />
             <p className="text-bone/60 pt-1">{t("threatColors")}</p>
             <div className="grid grid-cols-2 gap-1.5">

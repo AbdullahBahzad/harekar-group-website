@@ -242,6 +242,7 @@ export async function renderDraftPdf(draft: ReportDraft, options: RenderDraftOpt
     contacts: { ...settings.contacts, emergency: design.emergency.line, emails: design.emergency.email },
   };
   const doc = PeriodReportDocument({
+    dailyLook: design.periodLook === "daily",
     kind: draft.kind,
     from: draft.from,
     to: draft.to,
